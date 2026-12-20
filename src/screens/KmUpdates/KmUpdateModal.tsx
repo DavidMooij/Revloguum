@@ -165,11 +165,29 @@ export default function KmUpdateModal({ visible, onClose, onSave, vehicle, editE
             <ModalDragHandle onClose={onClose} disabled={saving} style={styles.handle} />
             <View style={styles.header}>
               <View style={styles.headerLeft}>
+                <Text style={styles.formTitle}>{editEntry ? t('kmUpdate.editTitle') : t('kmUpdate.newTitle')}</Text>
                 <Text style={styles.vehicleName} numberOfLines={1}>
                   {vehicleName}
                 </Text>
               </View>
-              <Text style={styles.formTitle}>{editEntry ? t('kmUpdate.editTitle') : t('kmUpdate.newTitle')}</Text>
+              {onManage ? (
+                <TouchableOpacity
+                  style={styles.manageButton}
+                  onPress={() => {
+                    haptic.light();
+                    onClose();
+                    onManage();
+                  }}
+                  disabled={saving}
+                  hitSlop={10}
+                  activeOpacity={0.75}
+                >
+                  <Icon name="clipboard-list" size={13} color={colors.accent} />
+                  <Text style={styles.manageText} numberOfLines={1}>
+                    {t('kmUpdate.manage')}
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
 
             <ScrollView
@@ -209,23 +227,6 @@ export default function KmUpdateModal({ visible, onClose, onSave, vehicle, editE
                 />
               </FormField>
             </ScrollView>
-
-            {onManage ? (
-              <TouchableOpacity
-                style={styles.manageButton}
-                onPress={() => {
-                  haptic.light();
-                  onClose();
-                  onManage();
-                }}
-                disabled={saving}
-                activeOpacity={0.75}
-              >
-                <Icon name="clipboard-list" size={14} color={colors.accent} />
-                <Text style={styles.manageText}>{t('kmUpdate.manage')}</Text>
-                <Icon name="chevron-right" size={12} color={colors.text2} />
-              </TouchableOpacity>
-            ) : null}
 
             <View style={styles.actionRow}>
               <TouchableOpacity style={[styles.actionButton, styles.cancelButton]} onPress={onClose} disabled={saving}>
@@ -292,15 +293,16 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    justifyContent: 'space-between'
+    justifyContent: 'space-between',
+    gap: spacing.md
   },
-  headerLeft: { flex: 1, marginRight: spacing.md },
+  headerLeft: { flex: 1, minWidth: 0, gap: 2 },
+  formTitle: { ...typography.overline, color: colors.text2 },
   vehicleName: {
     fontSize: typeScale.subtitle,
     fontWeight: '700',
     color: colors.text0
   },
-  formTitle: { ...typography.overline, color: colors.text2 },
   formScroll: { flexGrow: 0, flexShrink: 1 },
   formContent: { gap: spacing.md },
   field: { gap: spacing.xs },
@@ -322,15 +324,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.sm,
-    minHeight: 44,
-    borderRadius: radius.md,
+    gap: spacing.xs,
+    minHeight: 40,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.full,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border1,
-    backgroundColor: colors.bg2
+    backgroundColor: colors.bg2,
+    flexShrink: 1
   },
   manageText: {
-    ...typography.button,
+    fontSize: typeScale.captionLarge,
     color: colors.accent,
     fontWeight: '600'
   },
