@@ -73,6 +73,18 @@
     "overdueService": "Service overdue",
     "noOverdueServices": "All good!",
     "vehicleUpToDate": "Your vehicle is up to date.",
+    "standFrom": "As of {{date}}",
+    "consumptionAvg": "Ø {{value}} L/100km",
+    "consumptionLower": "Consumption lower than at the last fill-up",
+    "consumptionHigher": "Consumption higher than at the last fill-up",
+    "consumptionSame": "Consumption unchanged",
+    "thisMonth": "This month",
+    "openCosts": "Open cost overview",
+    "dueToday": "due today",
+    "allGoodTitle": "All good",
+    "allGoodSubtitle": "No services or payments are due.",
+    "statusOverdue": "Overdue",
+    "statusUpcoming": "Up next",
     "funFacts": {
       "car": {
         "lowMileage": [

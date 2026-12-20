@@ -59,19 +59,22 @@ Revloguum targets people who manage one or more vehicles and want to document se
 
 1. The user opens the Dashboard.
 2. They see the currently selected vehicle with name and odometer. Tapping the odometer card opens the manual odometer update (UC-014).
-3. They see the last refueling or a hint if none exists.
-4. They see whether services are overdue.
-5. They see the next upcoming service.
+3. They see the last refueling or a hint if none exists; when enough fill-ups exist, the average consumption of the latest fill-up and a trend arrow compared to the previous one are added.
+4. They see whether services are overdue. When both a km and a day interval are configured, both values are shown; overdue values are highlighted.
+5. They see the next upcoming service with both remaining values.
 6. They see whether payments are overdue.
 7. They see the next upcoming recurring payment.
-8. They see a short vehicle note relevant to the odometer.
-9. They can open any tile to go to the matching history.
+8. They see a short vehicle note relevant to the odometer. If the last odometer reading is older than 30 days, the odometer card shows the date of that reading instead.
+9. A compact cost line shows the booked costs of the current month and opens the cost overview.
+10. They can open any tile to go to the matching history.
 
 **Edge cases:**
 
 - If no service intervals are configured, no artificial due date is displayed.
 - If there are no recurring payments, an appropriate empty hint is shown.
 - Overdue items are clearly distinguished from non-critical states.
+- If nothing is due, a calm "All good" hint replaces the due tiles.
+- Missing values are shown as "–"; no broken figures such as a price per litre without litres are displayed.
 
 ### UC-011: Switch active vehicle
 

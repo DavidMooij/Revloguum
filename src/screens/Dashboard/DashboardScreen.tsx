@@ -16,11 +16,12 @@ import { SQLiteServiceEntryRepo } from '../../data/repositories/SQLiteServiceEnt
 import { SQLiteServiceTypeRepo } from '../../data/repositories/SQLiteServiceTypeRepo';
 import { SQLiteVehicleRepo } from '../../data/repositories/SQLiteVehicleRepo';
 import type { FuelEntry } from '../../domain/entities/FuelEntry';
+import type { VehicleCost } from '../../domain/entities/VehicleCost';
 import { SQLiteFuelRepo as FuelRepo } from '../../data/repositories/SQLiteFuelRepo';
 import { haptic } from '@/utils/haptics';
 import QuickFuelModal from '../Fuel/QuickFuelModal';
 import VehicleSelector from './components/VehicleSelector';
-import DashboardInfoCard from './components/DashboardInfoCard';
+import DashboardStatusCard, { type DashboardStatusRow } from './components/DashboardStatusCard';
 import { formatCost } from '@/utils/format';
 import LastFuelCard from './components/LastFuelCard';
 import { getVehicleFunFact } from '@/utils/vehicleFunFact';
@@ -30,13 +31,17 @@ import { usePaymentTypeLabel } from '@/hooks/usePaymentTypeLabel';
 import { useFeedback } from '../components/feedback/Feedbackprovider';
 import { useAppStore } from '@/store/appStore';
 import { syncNotifications } from '@/notifications/syncNotifications';
-import { recalculateVehicleOdometer } from '@/utils/updateVehicleOdometer';
+import { readLatestOdometerUpdateTs, recalculateVehicleOdometer } from '@/utils/updateVehicleOdometer';
+import { daysSince, formatDateShort } from '@/utils/date';
 import { useKmUpdates } from '@/hooks/useKmUpdates';
 import KmUpdateModal, { type KmUpdateFormData } from '../KmUpdates/KmUpdateModal';
 import { computeServiceDueStatus, isServiceOverdue } from '@/domain/services/serviceDue';
 import { computePaymentDueSummary, type PaymentDueOccurrence } from '@/domain/services/paymentDue';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
+
+/** Days without an odometer reading before km-based values get a stale hint. */
+const STALE_ODOMETER_DAYS = 30;
 
 export interface OverdueItem {
   serviceTypeId: string;
@@ -45,6 +50,8 @@ export interface OverdueItem {
   translationKey?: string;
   kmOverdue: number | null;
   daysOverdue: number | null;
+  nextKm: number | null;
+  nextDays: number | null;
   neverDone: boolean;
 }
 
@@ -59,10 +66,41 @@ export interface NextServiceItem {
 
 interface DashboardData {
   lastFuel: FuelEntry | null;
+  fuelConsumption: number | null;
+  fuelConsumptionTrend: number | null;
+  odometerStandTs: number | null;
+  monthCost: number;
   overdueItems: OverdueItem[];
   overduePayments: PaymentDueOccurrence[];
   nextService: NextServiceItem | null;
   nextPayment: PaymentDueOccurrence | null;
+}
+
+const EMPTY_DASHBOARD_DATA: DashboardData = {
+  lastFuel: null,
+  fuelConsumption: null,
+  fuelConsumptionTrend: null,
+  odometerStandTs: null,
+  monthCost: 0,
+  overdueItems: [],
+  overduePayments: [],
+  nextService: null,
+  nextPayment: null
+};
+
+/** L/100km between two fill-ups, when the odometer moved forward. */
+function computeFuelConsumption(entry: FuelEntry | null, previous: FuelEntry | null): number | null {
+  if (!entry || !previous || entry.liters <= 0) return null;
+  const km = entry.odometerKm - previous.odometerKm;
+  if (km <= 0) return null;
+  return (entry.liters / km) * 100;
+}
+
+/** Sum of booked (history) costs inside the current calendar month. */
+function computeMonthCost(costs: VehicleCost[], now: Date = new Date()): number {
+  const start = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  const end = new Date(now.getFullYear(), now.getMonth() + 1, 1).getTime();
+  return costs.reduce((sum, cost) => (cost.dateTs >= start && cost.dateTs < end ? sum + cost.amount : sum), 0);
 }
 
 function computeNextServiceScore(status: {
@@ -94,15 +132,10 @@ export default function DashboardScreen() {
   const { vehicles, activeVehicleId, setActiveVehicleId, refresh } = useVehicles();
   const activeVehicle = vehicles.find((m) => m.id === activeVehicleId) ?? vehicles[0] ?? null;
   const { getReferenceOdometer, addUpdate } = useKmUpdates(activeVehicle?.id ?? null);
-  const [data, setData] = useState<DashboardData>({
-    lastFuel: null,
-    overdueItems: [],
-    overduePayments: [],
-    nextService: null,
-    nextPayment: null
-  });
+  const [data, setData] = useState<DashboardData>(EMPTY_DASHBOARD_DATA);
   const [fuelModalVisible, setFuelModalVisible] = useState(false);
   const [kmModalVisible, setKmModalVisible] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const loadSeqRef = useRef(0);
   const paymentTypeById = new Map(paymentTypes.map((pt) => [pt.id, pt]));
 
@@ -110,13 +143,7 @@ export default function DashboardScreen() {
     const seq = ++loadSeqRef.current;
 
     if (!vehicleId) {
-      setData({
-        lastFuel: null,
-        overdueItems: [],
-        overduePayments: [],
-        nextService: null,
-        nextPayment: null
-      });
+      setData(EMPTY_DASHBOARD_DATA);
       return;
     }
 
@@ -129,24 +156,23 @@ export default function DashboardScreen() {
     const vehicle = await vehicleRepo.getById(vehicleId);
     if (!vehicle) {
       if (seq === loadSeqRef.current) {
-        setData({
-          lastFuel: null,
-          overdueItems: [],
-          overduePayments: [],
-          nextService: null,
-          nextPayment: null
-        });
+        setData(EMPTY_DASHBOARD_DATA);
       }
       return;
     }
 
-    const [lastFuelArr, paymentHistory, paymentIntervals] = await Promise.all([
-      fuelRepo.fetchFiltered({ vehicleId, limit: 1 }),
+    const [fuelEntries, paymentHistory, paymentIntervals] = await Promise.all([
+      fuelRepo.fetchFiltered({ vehicleId, limit: 3 }),
       costRepo.getHistory(vehicleId),
       costRepo.getIntervals(vehicleId)
     ]);
 
-    const lastFuel = lastFuelArr[0] ?? null;
+    const [lastFuel = null, previousFuel = null, fuelBeforePrevious = null] = fuelEntries;
+    const fuelConsumption = computeFuelConsumption(lastFuel, previousFuel);
+    const previousConsumption = computeFuelConsumption(previousFuel, fuelBeforePrevious);
+    const fuelConsumptionTrend = fuelConsumption !== null && previousConsumption !== null ? fuelConsumption - previousConsumption : null;
+    const monthCost = computeMonthCost(paymentHistory);
+    const odometerStandTs = (await readLatestOdometerUpdateTs(db, vehicleId)) ?? vehicle.createdAt;
 
     const paymentDue = computePaymentDueSummary({
       intervals: paymentIntervals,
@@ -193,6 +219,8 @@ export default function DashboardScreen() {
             translationKey: st.translationKey,
             kmOverdue: status.kmOverdue,
             daysOverdue: status.daysOverdue,
+            nextKm: status.nextKm,
+            nextDays: status.nextDays,
             neverDone: status.neverDone
           });
         }
@@ -229,6 +257,10 @@ export default function DashboardScreen() {
 
     setData({
       lastFuel,
+      fuelConsumption,
+      fuelConsumptionTrend,
+      odometerStandTs,
+      monthCost,
       overdueItems,
       overduePayments,
       nextService,
@@ -259,6 +291,17 @@ export default function DashboardScreen() {
       };
     }, [refresh, loadData])
   );
+
+  const handleRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await refresh();
+      const currentId = useAppStore.getState().activeVehicleId ?? useAppStore.getState().vehicles[0]?.id ?? null;
+      await loadData(currentId);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refresh, loadData]);
 
   const handleQuickFuelSave = useCallback(
     async (entry: { dateTs: number; odometerKm: number; liters: number; cost: number; notes: string | null }) => {
@@ -331,39 +374,49 @@ export default function DashboardScreen() {
     );
   }
 
-  function formatNextService(service: NextServiceItem | null) {
-    if (!service) return '-';
+  /** Both remaining values (km and days), overdue values in the overdue format. */
+  function formatServiceDue(item: {
+    nextKm: number | null;
+    nextDays: number | null;
+    kmOverdue: number | null;
+    daysOverdue: number | null;
+  }): string {
+    const parts: string[] = [];
 
-    if (service.nextKm !== null) {
-      return t('dashboard.inKm', {
-        km: service.nextKm.toLocaleString()
-      });
+    if (item.kmOverdue !== null) {
+      parts.push(t('dashboard.overdueByKm', { km: item.kmOverdue.toLocaleString() }));
+    } else if (item.nextKm !== null) {
+      parts.push(t('dashboard.inKm', { km: item.nextKm.toLocaleString() }));
     }
 
-    if (service.nextDays !== null) {
-      return t('dashboard.inDays', {
-        days: service.nextDays
-      });
+    if (item.daysOverdue !== null) {
+      parts.push(t('dashboard.overdueByDays', { days: item.daysOverdue }));
+    } else if (item.nextDays !== null) {
+      parts.push(t('dashboard.inDays', { days: item.nextDays }));
     }
 
-    return '-';
+    return parts.join(' · ');
+  }
+
+  function formatNextService(service: NextServiceItem | null): string {
+    if (!service) return '–';
+    return formatServiceDue({ ...service, kmOverdue: null, daysOverdue: null }) || '–';
   }
 
   const overdueService = data.overdueItems[0] ?? null;
 
   const formatOverdueServiceSubtitle = (item: OverdueItem | null) => {
     if (!item) return t('dashboard.vehicleUpToDate');
-    if (item.neverDone) return t('dashboard.neverDone');
 
-    const chunks: string[] = [];
-    if (item.kmOverdue != null && item.kmOverdue > 0) {
-      chunks.push(`+${item.kmOverdue.toLocaleString()} km ${t('dashboard.overdue')}`);
+    const due = formatServiceDue(item);
+    if (item.neverDone) {
+      return due ? `${t('dashboard.neverDone')} · ${due}` : t('dashboard.neverDone');
     }
-    if (item.daysOverdue != null && item.daysOverdue > 0) {
-      chunks.push(`+${item.daysOverdue} ${t('dashboard.daysOverdue')}`);
-    }
-    return chunks.join(' · ');
+    return due || t('dashboard.neverDone');
   };
+
+  const formatPaymentDays = (days: number | null) =>
+    (days ?? 0) <= 0 ? t('dashboard.dueToday') : t('dashboard.inDays', { days: days ?? 0 });
 
   const getPaymentCategoryLabel = (category: string) => {
     const type = paymentTypeById.get(category);
@@ -374,6 +427,55 @@ export default function DashboardScreen() {
     return translated === key ? category : translated;
   };
 
+  const odometerValue = activeVehicle.currentOdometer > 0 ? `${activeVehicle.currentOdometer.toLocaleString()} km` : '–';
+  const odometerStandIsStale = data.odometerStandTs !== null && daysSince(data.odometerStandTs) > STALE_ODOMETER_DAYS;
+
+  const overduePayment = data.overduePayments[0] ?? null;
+
+  const overdueRows: DashboardStatusRow[] = [];
+  if (overdueService) {
+    overdueRows.push({
+      id: `service-${overdueService.serviceTypeId}`,
+      icon: overdueService.serviceTypeIcon,
+      title: getLabel({ name: overdueService.serviceTypeName, translationKey: overdueService.translationKey }),
+      detail: formatOverdueServiceSubtitle(overdueService),
+      onPress: () => navigation.navigate('VehicleHistory', { vehicleId: activeVehicle.id })
+    });
+  }
+  if (overduePayment) {
+    overdueRows.push({
+      id: `payment-${overduePayment.intervalId}-${overduePayment.dueTs}`,
+      icon: 'receipt',
+      title: getPaymentCategoryLabel(overduePayment.category),
+      detail: t('dashboard.daysOverdueDetailed', { days: overduePayment.daysOverdue ?? 0 }),
+      value: formatCost(overduePayment.amount),
+      onPress: () => navigation.navigate('VehicleCosts', { vehicleId: activeVehicle.id })
+    });
+  }
+
+  const upcomingRows: DashboardStatusRow[] = [];
+  if (data.nextService) {
+    upcomingRows.push({
+      id: `next-service-${data.nextService.serviceTypeId}`,
+      icon: data.nextService.serviceTypeIcon,
+      title: getLabel({ name: data.nextService.serviceTypeName, translationKey: data.nextService.translationKey }),
+      detail: formatNextService(data.nextService),
+      onPress: () => navigation.navigate('VehicleHistory', { vehicleId: activeVehicle.id })
+    });
+  }
+  if (data.nextPayment) {
+    upcomingRows.push({
+      id: `next-payment-${data.nextPayment.intervalId}-${data.nextPayment.dueTs}`,
+      icon: 'receipt',
+      title: getPaymentCategoryLabel(data.nextPayment.category),
+      detail: formatPaymentDays(data.nextPayment.daysUntilDue),
+      value: formatCost(data.nextPayment.amount),
+      onPress: () => navigation.navigate('VehicleCosts', { vehicleId: activeVehicle.id })
+    });
+  }
+
+  const nothingPending = overdueRows.length === 0 && upcomingRows.length === 0;
+
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <View style={styles.header}>
@@ -381,22 +483,27 @@ export default function DashboardScreen() {
         <Text style={typography.bodySmall}>{t('dashboard.subtitle')}</Text>
       </View>
 
-      <View>
-        {vehicles.length > 1 && (
-          <VehicleSelector
-            vehicles={vehicles}
-            activeId={activeVehicleId}
-            onSelect={(id) => {
-              haptic.light();
-              setActiveVehicleId(id);
-            }}
-          />
-        )}
-      </View>
+      <VehicleSelector
+        vehicles={vehicles}
+        activeId={activeVehicleId}
+        onSelect={(id) => {
+          haptic.light();
+          setActiveVehicleId(id);
+        }}
+      />
 
-      <View style={[styles.body, vehicles.length > 1 && styles.bodyWithSelector]}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.body}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.accent} colors={[colors.accent]} />
+        }
+      >
         <LastFuelCard
           entry={data.lastFuel}
+          consumption={data.fuelConsumption}
+          consumptionTrend={data.fuelConsumptionTrend}
           t={t}
           onPress={() =>
             navigation.navigate('VehicleFuelHistory', {
@@ -404,87 +511,6 @@ export default function DashboardScreen() {
             })
           }
         />
-
-        <View style={styles.infoGrid}>
-          <DashboardInfoCard
-            label={t('dashboard.overdueServices')}
-            title={
-              overdueService
-                ? getLabel({
-                    name: overdueService.serviceTypeName,
-                    translationKey: overdueService.translationKey
-                  })
-                : t('dashboard.noOverdueServices')
-            }
-            subtitle={formatOverdueServiceSubtitle(overdueService)}
-            icon={overdueService ? 'exclamation-triangle' : 'check-circle'}
-            onPress={() =>
-              navigation.navigate('VehicleHistory', {
-                vehicleId: activeVehicle.id
-              })
-            }
-            variant={overdueService ? 'warning' : 'normal'}
-          />
-
-          <DashboardInfoCard
-            label={t('dashboard.overduePayments')}
-            title={data.overduePayments[0] ? getPaymentCategoryLabel(data.overduePayments[0].category) : t('dashboard.noOverduePayments')}
-            subtitle={
-              data.overduePayments[0]
-                ? t('dashboard.daysOverdueDetailed', {
-                    days: data.overduePayments[0].daysOverdue ?? 0
-                  })
-                : t('dashboard.paymentStatusGood')
-            }
-            icon={data.overduePayments[0] ? 'exclamation-triangle' : 'check-circle'}
-            value={data.overduePayments[0] ? formatCost(data.overduePayments[0].amount) : undefined}
-            onPress={() =>
-              navigation.navigate('VehicleCosts', {
-                vehicleId: activeVehicle.id
-              })
-            }
-            variant={data.overduePayments[0] ? 'warning' : 'normal'}
-          />
-        </View>
-
-        <View style={styles.infoGrid}>
-          <DashboardInfoCard
-            label={t('dashboard.nextService')}
-            title={
-              data.nextService
-                ? getLabel({
-                    name: data.nextService.serviceTypeName,
-                    translationKey: data.nextService.translationKey
-                  })
-                : t('dashboard.noServiceDue')
-            }
-            subtitle={data.nextService ? formatNextService(data.nextService) : t('dashboard.allGood')}
-            icon={data.nextService?.serviceTypeIcon ?? 'tools'}
-            onPress={() =>
-              navigation.navigate('VehicleHistory', {
-                vehicleId: activeVehicle.id
-              })
-            }
-          />
-          <DashboardInfoCard
-            label={t('dashboard.nextPayment')}
-            title={data.nextPayment ? getPaymentCategoryLabel(data.nextPayment.category) : t('dashboard.noPayments')}
-            subtitle={
-              data.nextPayment
-                ? t('dashboard.inDays', {
-                    days: data.nextPayment.daysUntilDue ?? 0
-                  })
-                : t('dashboard.addPaymentsHint')
-            }
-            icon="receipt"
-            value={data.nextPayment ? formatCost(data.nextPayment.amount) : undefined}
-            onPress={() =>
-              navigation.navigate('VehicleCosts', {
-                vehicleId: activeVehicle.id
-              })
-            }
-          />
-        </View>
 
         <TouchableOpacity
           style={styles.odoCard}
@@ -502,16 +528,54 @@ export default function DashboardScreen() {
           </View>
 
           <View style={styles.odoContent}>
-            <Text style={styles.odoValue}>{activeVehicle.currentOdometer.toLocaleString()} km</Text>
+            <Text style={styles.odoValue}>{odometerValue}</Text>
 
-            <Text style={styles.odoJoke}>{getVehicleFunFact(t, activeVehicle.vehicleType, activeVehicle.currentOdometer)}</Text>
-          </View>
-
-          <View style={styles.odoEdit}>
-            <Icon name="pen" size={13} color={colors.text2} />
+            {odometerStandIsStale && data.odometerStandTs !== null ? (
+              <View style={styles.standRow}>
+                <Icon name="clock" size={9} color={colors.warningText} />
+                <Text style={styles.standHint}>{t('dashboard.standFrom', { date: formatDateShort(data.odometerStandTs) })}</Text>
+              </View>
+            ) : (
+              <Text style={styles.odoJoke}>{getVehicleFunFact(t, activeVehicle.vehicleType, activeVehicle.currentOdometer)}</Text>
+            )}
           </View>
         </TouchableOpacity>
-      </View>
+
+        {nothingPending ? (
+          <View style={styles.allGoodCard}>
+            <View style={styles.allGoodIcon}>
+              <Icon name="check" size={20} color={colors.success} />
+            </View>
+
+            <Text style={styles.allGoodTitle}>{t('dashboard.allGoodTitle')}</Text>
+            <Text style={styles.allGoodSubtitle}>{t('dashboard.allGoodSubtitle')}</Text>
+          </View>
+        ) : (
+          <>
+            <DashboardStatusCard title={t('dashboard.statusOverdue')} rows={overdueRows} tone="warning" />
+            <DashboardStatusCard title={t('dashboard.statusUpcoming')} rows={upcomingRows} />
+          </>
+        )}
+
+        <TouchableOpacity
+          style={styles.costLine}
+          onPress={() =>
+            navigation.navigate('VehicleCosts', {
+              vehicleId: activeVehicle.id
+            })
+          }
+          activeOpacity={0.8}
+          accessibilityRole="button"
+          accessibilityLabel={t('dashboard.openCosts')}
+        >
+          <View style={styles.costLineIcon}>
+            <Icon name="wallet" size={11} color={colors.text2} />
+          </View>
+          <Text style={styles.costLineLabel}>{t('dashboard.thisMonth')}</Text>
+          <Text style={styles.costLineValue}>{data.monthCost > 0 ? formatCost(data.monthCost) : '–'}</Text>
+          <Icon name="chevron-right" size={10} color={colors.text3} />
+        </TouchableOpacity>
+      </ScrollView>
 
       <TouchableOpacity
         style={styles.fab}
@@ -566,6 +630,10 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.sm
   },
 
+  scroll: {
+    flex: 1
+  },
+
   odoCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -573,8 +641,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border1,
-    padding: spacing.md,
-    marginBottom: spacing.md
+    padding: spacing.md
   },
 
   odoIcon: {
@@ -591,22 +658,6 @@ const styles = StyleSheet.create({
     flex: 1
   },
 
-  odoEdit: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border1,
-    backgroundColor: colors.bg2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: spacing.sm
-  },
-
-  odoLabel: {
-    ...typography.overline
-  },
-
   odoValue: {
     marginTop: 0,
     fontSize: typeScale.titleXL,
@@ -614,17 +665,29 @@ const styles = StyleSheet.create({
     color: colors.text0,
     letterSpacing: -0.8
   },
+
   odoJoke: {
     marginTop: spacing.xs,
     fontSize: typeScale.bodySmall,
     color: colors.text2,
     fontStyle: 'italic',
-    lineHeight: 12
+    lineHeight: 17
   },
-  body: { padding: spacing.lg, gap: spacing.md, paddingBottom: 120 },
-  bodyWithSelector: {
-    paddingTop: spacing.sm
+
+  standRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: spacing.xs
   },
+
+  standHint: {
+    fontSize: typeScale.caption,
+    fontWeight: '600',
+    color: colors.warningText
+  },
+
+  body: { padding: spacing.lg, paddingTop: spacing.xs, gap: spacing.md, paddingBottom: 120 },
 
   emptyCenter: {
     flex: 1,
@@ -633,6 +696,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     padding: spacing.xxl
   },
+
   addBtn: {
     marginTop: spacing.md,
     backgroundColor: colors.accent,
@@ -640,18 +704,82 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xxl,
     paddingVertical: spacing.md
   },
-  infoGrid: {
-    flexDirection: 'row',
-    gap: spacing.sm
-  },
-  infoHalf: {
-    flex: 1
-  },
+
   addBtnText: {
     color: colors.white,
     fontWeight: '600',
     fontSize: typeScale.body
   },
+
+  allGoodCard: {
+    alignItems: 'center',
+    backgroundColor: colors.bg1,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.border1,
+    paddingVertical: spacing.xxl,
+    paddingHorizontal: spacing.lg,
+    overflow: 'hidden'
+  },
+
+  allGoodIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.successMuted,
+    borderWidth: 1,
+    borderColor: colors.border1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.md
+  },
+
+  allGoodTitle: {
+    fontSize: typeScale.subtitle,
+    fontWeight: '800',
+    color: colors.text0
+  },
+
+  allGoodSubtitle: {
+    marginTop: spacing.xs,
+    fontSize: typeScale.bodySmall,
+    color: colors.text2,
+    textAlign: 'center'
+  },
+
+  costLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.bg1,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border1,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm
+  },
+
+  costLineIcon: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colors.bg2,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+
+  costLineLabel: {
+    flex: 1,
+    fontSize: typeScale.bodySmall,
+    color: colors.text2
+  },
+
+  costLineValue: {
+    fontSize: typeScale.bodySmall,
+    fontWeight: '700',
+    color: colors.text0
+  },
+
   fab: {
     position: 'absolute',
     bottom: 55,

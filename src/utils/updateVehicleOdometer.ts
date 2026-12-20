@@ -41,6 +41,25 @@ export async function readOdometerSources(
   };
 }
 
+/**
+ * Date of the most recent odometer-bearing entry of a vehicle.
+ * Used to hint that km-based values may be stale. Returns null when the
+ * vehicle has no fuel, service or km update entries yet.
+ */
+export async function readLatestOdometerUpdateTs(db: SQLite.SQLiteDatabase, vehicleId: string): Promise<number | null> {
+  const row = await db.getFirstAsync<{ ts: number | null }>(
+    `SELECT MAX(ts) AS ts FROM (
+       SELECT MAX(date_ts) AS ts FROM fuel_entries WHERE vehicle_id = ?
+       UNION ALL
+       SELECT MAX(date_ts) AS ts FROM service_entries WHERE vehicle_id = ?
+       UNION ALL
+       SELECT MAX(date_ts) AS ts FROM km_updates WHERE vehicle_id = ?
+     );`,
+    [vehicleId, vehicleId, vehicleId]
+  );
+  return row?.ts ?? null;
+}
+
 /** Current stand derived from all sources, optionally ignoring one km update. */
 export async function readCurrentOdometer(db: SQLite.SQLiteDatabase, vehicleId: string, options?: OdometerSourceOptions): Promise<number> {
   return computeCurrentOdometer(await readOdometerSources(db, vehicleId, options));

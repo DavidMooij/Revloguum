@@ -8,6 +8,16 @@ export function formatDate(ts: number): string {
   return format(new Date(ts), 'dd MMM yyyy');
 }
 
+/** Compact day/month, e.g. "12.03." - used for small "as of" hints. */
+export function formatDateShort(ts: number): string {
+  return format(new Date(ts), 'dd.MM.');
+}
+
+/** Whole days between a timestamp and now (defaults to today). */
+export function daysSince(ts: number, nowTs: number = Date.now()): number {
+  return Math.floor((nowTs - ts) / 86400000);
+}
+
 export function formatDateRelative(ts: number): string {
   return formatDistanceToNow(new Date(ts), { addSuffix: true });
 }
