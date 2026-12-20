@@ -23,6 +23,7 @@ import { migrateLegacyPurchaseCostsInTransaction } from '../data/db/migrations/v
 import { formatDate, todayTs } from '../utils/date';
 import { recalculateVehicleOdometer } from '../utils/updateVehicleOdometer';
 import { decryptImage, deleteEncryptedImage, encryptImage } from '@/security/imageEncryption';
+import { syncOpenFuelReceiptNotifications } from '@/notifications/syncOpenFuelReceiptNotifications';
 
 export type ExportResult = { success: true; fileUri: string } | { success: false; error: string };
 
@@ -568,11 +569,27 @@ async function restoreAllData(payload: BackupPayload): Promise<ImportSummary> {
         const vehiclePhotoKey = `vehicle_photo_${v.id}`;
         const restoredPhotoPath = restored[vehiclePhotoKey] ?? null;
         await db.runAsync(
-          `INSERT OR REPLACE INTO vehicles
+          `INSERT INTO vehicles
           (id,make,model,year,nickname,current_odometer,base_odometer,purchase_price,residual_value,photo_path,
           tank_capacity_liters,default_fuel_price,service_intervals,
             vehicle_type,created_at,updated_at)
-          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?);`,
+          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+          ON CONFLICT(id) DO UPDATE SET
+            make = excluded.make,
+            model = excluded.model,
+            year = excluded.year,
+            nickname = excluded.nickname,
+            current_odometer = excluded.current_odometer,
+            base_odometer = excluded.base_odometer,
+            purchase_price = excluded.purchase_price,
+            residual_value = excluded.residual_value,
+            photo_path = excluded.photo_path,
+            tank_capacity_liters = excluded.tank_capacity_liters,
+            default_fuel_price = excluded.default_fuel_price,
+            service_intervals = excluded.service_intervals,
+            vehicle_type = excluded.vehicle_type,
+            created_at = excluded.created_at,
+            updated_at = excluded.updated_at;`,
           [
             v.id,
             v.make,
@@ -901,6 +918,7 @@ export function useExport() {
         await db.runAsync('DELETE FROM documents;');
         await db.runAsync('DELETE FROM service_entries;');
         await db.runAsync('DELETE FROM fuel_entries;');
+        await db.runAsync('DELETE FROM open_fuel_receipts;');
         await db.runAsync('DELETE FROM km_updates;');
         await db.runAsync('DELETE FROM vehicle_costs;');
         await db.runAsync('DELETE FROM vehicles;');
@@ -914,6 +932,7 @@ export function useExport() {
           await FileSystem.deleteAsync(imageDirectory, { idempotent: true });
         }
       }
+      await syncOpenFuelReceiptNotifications();
       return { success: true };
     } catch {
       return { success: false, error: t('settings.deleteAllFailed') };

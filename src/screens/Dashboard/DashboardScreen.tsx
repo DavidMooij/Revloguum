@@ -37,6 +37,15 @@ import { useKmUpdates } from '@/hooks/useKmUpdates';
 import KmUpdateModal, { type KmUpdateFormData } from '../KmUpdates/KmUpdateModal';
 import { computeServiceDueStatus, isServiceOverdue } from '@/domain/services/serviceDue';
 import { computePaymentDueSummary, type PaymentDueOccurrence } from '@/domain/services/paymentDue';
+import * as Notifications from 'expo-notifications';
+import FuelActionButton from './components/FuelActionButton';
+import FuelReceiptCameraModal from '../Fuel/FuelReceiptCameraModal';
+import { useFuelSettings } from '@/hooks/useFuelSettings';
+import { useOpenFuelReceipts } from '@/hooks/useOpenFuelReceipts';
+import type { CreateOpenFuelReceiptInput } from '@/domain/entities/OpenFuelReceipt';
+import { fuelReceiptExpiresAt } from '@/domain/entities/OpenFuelReceipt';
+import { OPEN_FUEL_RECEIPT_NOTIFICATION_TYPE } from '@/notifications/syncOpenFuelReceiptNotifications';
+import type { FuelButtonAction } from '@/domain/entities/FuelSettings';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -131,12 +140,18 @@ export default function DashboardScreen() {
   const { paymentTypes } = usePaymentTypes();
   const { vehicles, activeVehicleId, setActiveVehicleId, refresh } = useVehicles();
   const activeVehicle = vehicles.find((m) => m.id === activeVehicleId) ?? vehicles[0] ?? null;
+  const areVehiclesReady = useAppStore((s) => s.areVehiclesReady);
+  const { settings: fuelSettings, loading: fuelSettingsLoading } = useFuelSettings();
+  const { receipts, createReceipt, refresh: refreshReceipts } = useOpenFuelReceipts(activeVehicle?.id);
   const { getReferenceOdometer, addUpdate } = useKmUpdates(activeVehicle?.id ?? null);
   const [data, setData] = useState<DashboardData>(EMPTY_DASHBOARD_DATA);
   const [fuelModalVisible, setFuelModalVisible] = useState(false);
+  const [cameraVisible, setCameraVisible] = useState(false);
   const [kmModalVisible, setKmModalVisible] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const loadSeqRef = useRef(0);
+  const coldStartHandledRef = useRef(false);
+  const cameraOpenedOnStartRef = useRef(false);
   const paymentTypeById = new Map(paymentTypes.map((pt) => [pt.id, pt]));
 
   const loadData = useCallback(async (vehicleId: string | null) => {
@@ -277,7 +292,7 @@ export default function DashboardScreen() {
       let cancelled = false;
 
       const reload = async () => {
-        await refresh();
+        await Promise.all([refresh(), refreshReceipts()]);
         if (!cancelled) {
           const currentId = useAppStore.getState().activeVehicleId ?? useAppStore.getState().vehicles[0]?.id ?? null;
           await loadData(currentId);
@@ -289,25 +304,93 @@ export default function DashboardScreen() {
         cancelled = true;
         loadSeqRef.current += 1;
       };
-    }, [refresh, loadData])
+    }, [refresh, refreshReceipts, loadData])
+  );
+
+  const openCamera = useCallback((onStart = false) => {
+    cameraOpenedOnStartRef.current = onStart;
+    setCameraVisible(true);
+  }, []);
+
+  const runFuelAction = useCallback(
+    (action: FuelButtonAction) => {
+      if (action === 'camera') openCamera();
+      else setFuelModalVisible(true);
+    },
+    [openCamera]
+  );
+
+  useEffect(() => {
+    if (coldStartHandledRef.current || fuelSettingsLoading || !areVehiclesReady) return;
+    coldStartHandledRef.current = true;
+    if (!fuelSettings.cameraOnStart || !activeVehicle) return;
+
+    let cancelled = false;
+    void Notifications.getLastNotificationResponseAsync()
+      .then((response) => {
+        if (cancelled || response?.notification.request.content.data?.type === OPEN_FUEL_RECEIPT_NOTIFICATION_TYPE) return;
+        openCamera(true);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [fuelSettingsLoading, areVehiclesReady, fuelSettings.cameraOnStart, activeVehicle?.id, openCamera]);
+
+  const handleReceiptCreated = useCallback(
+    async (input: CreateOpenFuelReceiptInput) => {
+      await createReceipt(input);
+      showToast({ titleKey: 'toast.receiptSaved', variant: 'success' });
+      const currentId = useAppStore.getState().activeVehicleId ?? useAppStore.getState().vehicles[0]?.id ?? null;
+      await loadData(currentId);
+    },
+    [createReceipt, showToast, loadData]
+  );
+
+  const closeCamera = useCallback(() => {
+    cameraOpenedOnStartRef.current = false;
+    setCameraVisible(false);
+  }, []);
+
+  const handleCameraPermissionDenied = useCallback(() => {
+    const openedOnStart = cameraOpenedOnStartRef.current;
+    closeCamera();
+    if (!openedOnStart) {
+      setFuelModalVisible(true);
+      showToast({ titleKey: 'fuelReceipts.cameraPermissionDenied', variant: 'warning' });
+    }
+  }, [closeCamera, showToast]);
+
+  const closeQuickFuel = useCallback(
+    (pendingReceipt?: CreateOpenFuelReceiptInput) => {
+      setFuelModalVisible(false);
+      if (!pendingReceipt) return;
+      void handleReceiptCreated(pendingReceipt).catch(() => {
+        showToast({ titleKey: 'fuelReceipts.saveError', variant: 'error' });
+      });
+    },
+    [handleReceiptCreated, showToast]
   );
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      await refresh();
+      await Promise.all([refresh(), refreshReceipts()]);
       const currentId = useAppStore.getState().activeVehicleId ?? useAppStore.getState().vehicles[0]?.id ?? null;
       await loadData(currentId);
     } finally {
       setRefreshing(false);
     }
-  }, [refresh, loadData]);
+  }, [refresh, refreshReceipts, loadData]);
 
   const handleQuickFuelSave = useCallback(
-    async (entry: { dateTs: number; odometerKm: number; liters: number; cost: number; notes: string | null }) => {
-      if (!activeVehicle) return;
+    async (
+      entry: { dateTs: number; odometerKm: number; liters: number; cost: number; notes: string | null },
+      selectedVehicleId?: string
+    ) => {
+      const vehicleId = selectedVehicleId ?? activeVehicle?.id;
+      if (!vehicleId) return;
 
-      const vehicleId = activeVehicle.id;
       const db = await getDatabase();
       const fuelRepo = new FuelRepo(db);
 
@@ -431,6 +514,11 @@ export default function DashboardScreen() {
   const odometerStandIsStale = data.odometerStandTs !== null && daysSince(data.odometerStandTs) > STALE_ODOMETER_DAYS;
 
   const overduePayment = data.overduePayments[0] ?? null;
+  const openFuelReceipts = receipts.filter((receipt) => receipt.vehicleId === activeVehicle.id);
+  const hasReceiptExpiringSoon = openFuelReceipts.some((receipt) => {
+    const expiresAt = fuelReceiptExpiresAt(receipt, fuelSettings.retentionDays);
+    return expiresAt !== null && expiresAt - Date.now() <= 3 * 86400000;
+  });
 
   const overdueRows: DashboardStatusRow[] = [];
   if (overdueService) {
@@ -512,6 +600,30 @@ export default function DashboardScreen() {
           }
         />
 
+        {openFuelReceipts.length > 0 ? (
+          <TouchableOpacity
+            style={styles.receiptNotice}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            onPress={() => {
+              const first = openFuelReceipts[0];
+              navigation.navigate('OpenFuelReceipts', {
+                vehicleId: activeVehicle.id,
+                receiptId: openFuelReceipts.length === 1 ? first.id : undefined
+              });
+            }}
+          >
+            <View style={styles.receiptNoticeIcon}>
+              <Icon name="receipt" size={17} color={colors.accentText} />
+            </View>
+            <View style={styles.receiptNoticeText}>
+              <Text style={styles.receiptNoticeTitle}>{t('fuelReceipts.dashboardTitle', { count: openFuelReceipts.length })}</Text>
+              {hasReceiptExpiringSoon ? <Text style={styles.receiptNoticeHint}>{t('fuelReceipts.dashboardExpiring')}</Text> : null}
+            </View>
+            <Icon name="chevron-right" size={11} color={colors.text2} />
+          </TouchableOpacity>
+        ) : null}
+
         <TouchableOpacity
           style={styles.odoCard}
           onPress={() => {
@@ -577,26 +689,32 @@ export default function DashboardScreen() {
         </TouchableOpacity>
       </ScrollView>
 
-      <TouchableOpacity
+      <FuelActionButton
         style={styles.fab}
-        onPress={() => {
-          haptic.light();
-          setFuelModalVisible(true);
-        }}
-        activeOpacity={0.85}
-      >
-        <Icon name="gas-pump" size={18} color={colors.white} />
-      </TouchableOpacity>
+        onTap={() => runFuelAction(fuelSettings.tapAction)}
+        onHold={() => runFuelAction(fuelSettings.holdAction)}
+        accessibilityLabel={t('fuelReceipts.buttonAccessibility')}
+      />
 
       <QuickFuelModal
         visible={fuelModalVisible}
-        onClose={() => setFuelModalVisible(false)}
-        onSave={async (data) => {
-          await handleQuickFuelSave(data);
+        onClose={closeQuickFuel}
+        onSave={async (data, selectedVehicleId) => {
+          await handleQuickFuelSave(data, selectedVehicleId);
           showToast({ titleKey: 'toast.fuelAdded', variant: 'success' });
         }}
         vehicle={activeVehicle}
+        vehicles={vehicles}
         lastEntry={data.lastFuel}
+      />
+
+      <FuelReceiptCameraModal
+        visible={cameraVisible}
+        vehicles={vehicles}
+        initialVehicleId={activeVehicle.id}
+        onClose={closeCamera}
+        onFinish={handleReceiptCreated}
+        onPermissionDenied={handleCameraPermissionDenied}
       />
 
       <KmUpdateModal
@@ -633,6 +751,28 @@ const styles = StyleSheet.create({
   scroll: {
     flex: 1
   },
+
+  receiptNotice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.accent,
+    backgroundColor: colors.bg1
+  },
+  receiptNoticeIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.bg1
+  },
+  receiptNoticeText: { flex: 1, gap: 2 },
+  receiptNoticeTitle: { ...typography.body, color: colors.text0, fontWeight: '700' },
+  receiptNoticeHint: { ...typography.bodySmall, color: colors.warningText },
 
   odoCard: {
     flexDirection: 'row',
@@ -781,19 +921,7 @@ const styles = StyleSheet.create({
   },
 
   fab: {
-    position: 'absolute',
-    bottom: 55,
-    right: spacing.lg,
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    backgroundColor: colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: colors.accent,
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 8
+    bottom: 49,
+    right: spacing.lg - 6
   }
 });

@@ -20,7 +20,7 @@ Revloguum is intended to be a local-first mobile application. Its security goals
 - detect modification of authenticated encrypted media and backups;
 - avoid server-side exposure of personal vehicle data by design.
 
-Sensitive data includes vehicle details, odometer history, service records, fuel entries, payments, notes, vehicle, service, and cost photos, document metadata, document pages, and exported reports or backups.
+Sensitive data includes vehicle details, odometer history, service records, fuel entries, open fuel receipts, payments, notes, vehicle, service, cost, and fuel-receipt photos, document metadata, document pages, and exported reports or backups.
 
 ## Current Implementation
 
@@ -37,7 +37,7 @@ Relevant code: [database.ts](src/data/db/database.ts), [keyGenerator.ts](src/sec
 
 ### Persistent Images and Document Pages
 
-- The source code attempts to encrypt new vehicle, service, and cost photos, plus document pages, individually before storing managed copies in the app's persistent directory.
+- The source code attempts to encrypt new vehicle, service, cost, and open-fuel-receipt photos, plus document pages, individually before storing managed copies in the app's persistent directory.
 - The media helper is implemented using AES-256-GCM and requests a fresh random 12-byte IV and authentication tag for each file.
 - Document pages are routed through the same helper as other managed images.
 - Import code is intended to encrypt imported media again with the destination device's database key.
@@ -53,6 +53,7 @@ Relevant code: [imageEncryption.ts](src/security/imageEncryption.ts) and [SQLite
 - It uses AES-256-GCM with a requested fresh 12-byte IV for the backup payload.
 - Import rejects an invalid envelope, wrong password, authentication failure, or malformed core data before committing records. Missing or unreadable optional images and invalid optional notes are skipped and reported in the completion summary.
 - Import is implemented with merge/replace-by-identifier semantics rather than a destructive full-database replacement.
+- Open fuel receipts and their photos are deliberately excluded from backup payloads and PDF exports. Vehicle updates during import avoid cascading deletion of those local receipts.
 - The code includes a compatibility path for backups created using the historical authenticated app identifier.
 
 Backup compatibility is security-sensitive. Authenticated metadata, envelope versions, KDF parameters, and cipher parameters must not be changed without an explicit compatibility path for existing `.rvlg` files.
@@ -63,7 +64,7 @@ These descriptions have not been independently audited and must not be treated a
 
 ### Local Notifications
 
-Reminder content is generated locally from vehicle, service, and payment data. Notifications are scheduled through the operating system. Notification previews may expose their text on a lock screen according to the user's system settings.
+Reminder content is generated locally from vehicle, service, payment, and open-fuel-receipt data. Notifications are scheduled through the operating system. Open-receipt reminders use one combined notification, at most one next-day follow-up, and 22:00–08:00 quiet hours; they do not request notification permission themselves. Notification previews may expose their text on a lock screen according to the user's system settings.
 
 ## Plaintext Boundaries
 
@@ -91,9 +92,9 @@ The current source code contains no Revloguum account system, advertising SDK, a
 
 ### Permissions
 
-- Camera access is requested when the user chooses to capture a vehicle, service, or cost photo, or a document page.
+- Camera access is requested when the user chooses to capture a vehicle, service, cost, or fuel-receipt photo, or a document page, including when the optional cold-start fuel camera is enabled.
 - Photo-library access is used when the user selects a vehicle, service, or cost photo, or a document page through the platform picker.
-- Notification permission is requested for local reminders. The operating system controls lock-screen visibility.
+- Notification permission may be requested for enabled service/payment reminders. Open-fuel-receipt reminders never request it themselves and are skipped silently without it. The operating system controls lock-screen visibility.
 - The system document picker and sharing interface are used for user-directed backup and report operations.
 
 ### Exports and Sharing
@@ -104,7 +105,7 @@ When document pages are included in a PDF, export copies are resized to a maximu
 
 ### Retention and Deletion
 
-Data normally remains until it is edited or deleted, the in-app delete-all flow is used, app storage is cleared, or the app is uninstalled according to operating-system behavior. Deletion code attempts to remove associated managed media, but immediate or forensic deletion from flash storage, caches, system backups, exports, or other apps is not guaranteed.
+Data normally remains until it is edited or deleted, the in-app delete-all flow is used, app storage is cleared, or the app is uninstalled according to operating-system behavior. Open fuel receipts instead use the selected 1/7/30/90-day retention period, or remain until completed/discarded when set to never. Startup cleanup removes orphaned encrypted images and receipts with missing files while preserving media referenced by vehicles, services, costs, documents, and valid receipts. Deletion code attempts to remove associated managed media, but immediate or forensic deletion from flash storage, caches, system backups, exports, or other apps is not guaranteed. Decrypted receipt previews are temporary cache artifacts like other image previews.
 
 ## Threat Model
 
@@ -138,6 +139,8 @@ Security-sensitive releases should manually verify:
 9. Upgrade a database containing purchase-category costs with notes, cost photos, and attached documents; verify the purchase total is on the vehicle profile, migrated material appears in vehicle documents, old cost entries/category are gone, and media remains readable.
 10. Restore an older backup containing purchase-category costs and verify the same migration, then export and restore the resulting backup.
 11. Restore a valid backup with one missing or unreadable image and one invalid optional note; verify other records import, skipped items are reported with locations, and malformed core records still leave the database unchanged.
+12. Interrupt capture before and after the receipt insert, remove one photo from a multi-photo receipt, and restart; verify orphan/missing-file cleanup preserves every referenced vehicle, service, cost, and document image. Repeat retention checks for 1/7/30/90 days and never.
+13. Verify open receipts are absent from backups/PDFs and survive importing a backup with the same vehicle ID. Test combined reminders, quiet hours, one follow-up, denied permissions, warm/cold notification taps, and cancellation after completion/discard.
 
 The repository currently has no automated security test suite. TypeScript compilation does not replace these device checks or an independent security review.
 

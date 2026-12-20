@@ -54,6 +54,7 @@ Screenshots show the English interface. Revloguum also includes a complete Germa
 - Manage multiple motorcycles, cars, and other vehicles
 - Record individual services or grouped workshop visits with notes and photos
 - Track fuel entries, consumption, prices, and mileage
+- Capture fuel-receipt photos now and complete the fuel entry later with local reminders
 - Record vehicle purchase and residual values for full-cost analysis
 - Track one-time costs with photos and recurring payment intervals
 - Configure service and payment reminders as local notifications
@@ -148,7 +149,7 @@ Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) be
 
 ## Acknowledgements
 
-Development was assisted by AI tools including GitHub Copilot, ChatGPT, and Claude.
+Development was assisted by AI tools including GitHub Copilot, ChatGPT, OpenCode and Claude.
 
 ## Disclaimer
 

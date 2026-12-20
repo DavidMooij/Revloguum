@@ -1,11 +1,12 @@
 import 'react-native-gesture-handler';
 import i18n from '../i18n';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, ActivityIndicator, StyleSheet, AppState, type AppStateStatus } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import * as Notifications from 'expo-notifications';
 
 import { getDatabase } from '../data/db/database';
 import { useAppStore } from '../store/appStore';
@@ -15,6 +16,10 @@ import { typography } from '../theme/typography';
 import RootNavigator from './navigation/RootNavigator';
 import { FeedbackProvider } from '@/screens/components/feedback/Feedbackprovider';
 import { syncNotifications } from '@/notifications/syncNotifications';
+import { cleanupOpenFuelReceiptFilesAtStartup } from '@/data/openFuelReceiptCleanup';
+import { SQLiteOpenFuelReceiptRepo } from '@/data/repositories/SQLiteOpenFuelReceiptRepo';
+import { OPEN_FUEL_RECEIPT_NOTIFICATION_TYPE, syncOpenFuelReceiptNotifications } from '@/notifications/syncOpenFuelReceiptNotifications';
+import { navigationRef } from './navigation/navigationRef';
 
 export default function App() {
   const isDbReady = useAppStore((s) => s.isDbReady);
@@ -23,6 +28,49 @@ export default function App() {
   const setDbReady = useAppStore((s) => s.setDbReady);
   const hydratePreferences = useAppStore((s) => s.hydratePreferences);
   const [initError, setInitError] = useState<string | null>(null);
+  const pendingReceiptResponse = useRef<Notifications.NotificationResponse | null>(null);
+  const handledReceiptResponses = useRef(new Set<string>());
+
+  const flushReceiptNavigation = useCallback(async () => {
+    const response = pendingReceiptResponse.current;
+    if (!response || !navigationRef.isReady() || !useAppStore.getState().isDbReady) return;
+
+    const responseKey = `${response.notification.request.identifier}:${response.actionIdentifier}`;
+    if (handledReceiptResponses.current.has(responseKey)) {
+      pendingReceiptResponse.current = null;
+      return;
+    }
+    handledReceiptResponses.current.add(responseKey);
+    pendingReceiptResponse.current = null;
+
+    try {
+      const db = await getDatabase();
+      const repo = new SQLiteOpenFuelReceiptRepo(db);
+      const data = response.notification.request.content.data;
+      const receiptIds = Array.isArray(data?.receiptIds)
+        ? data.receiptIds.filter((id): id is string => typeof id === 'string')
+        : [String(data?.receiptId ?? '')];
+      await repo.markReminderOpened(receiptIds);
+      await syncOpenFuelReceiptNotifications();
+      const receipts = await repo.getAll();
+      if (receipts.length === 1) {
+        navigationRef.navigate('OpenFuelReceipts', { receiptId: receipts[0].id });
+      } else if (receipts.length > 1) {
+        navigationRef.navigate('OpenFuelReceipts', {});
+      }
+    } catch {
+      // Deleted or invalid receipts are safe to ignore.
+    }
+  }, []);
+
+  const queueReceiptNavigation = useCallback(
+    (response: Notifications.NotificationResponse | null) => {
+      if (response?.notification.request.content.data?.type !== OPEN_FUEL_RECEIPT_NOTIFICATION_TYPE) return;
+      pendingReceiptResponse.current = response;
+      void flushReceiptNavigation();
+    },
+    [flushReceiptNavigation]
+  );
 
   useEffect(() => {
     hydratePreferences();
@@ -30,6 +78,7 @@ export default function App() {
 
   useEffect(() => {
     getDatabase()
+      .then(() => cleanupOpenFuelReceiptFilesAtStartup())
       .then(() => setDbReady(true))
       .catch(() => setInitError(i18n.t('common.databaseOpenFailed')));
   }, [setDbReady]);
@@ -47,6 +96,13 @@ export default function App() {
 
     return () => sub.remove();
   }, [isDbReady]);
+
+  useEffect(() => {
+    if (!isDbReady) return;
+    const subscription = Notifications.addNotificationResponseReceivedListener(queueReceiptNavigation);
+    void Notifications.getLastNotificationResponseAsync().then(queueReceiptNavigation);
+    return () => subscription.remove();
+  }, [isDbReady, queueReceiptNavigation]);
 
   if (initError) {
     return (
@@ -84,6 +140,8 @@ export default function App() {
         <FeedbackProvider>
           <StatusBar style="light" />
           <NavigationContainer
+            ref={navigationRef}
+            onReady={() => void flushReceiptNavigation()}
             theme={{
               dark: true,
               colors: {

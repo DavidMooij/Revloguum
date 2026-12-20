@@ -94,7 +94,8 @@ There is no automated test suite yet. Manually test the affected flows on a deve
 - document create/edit/reorder/delete from camera and gallery;
 - cost photo add/edit/remove, encrypted cleanup after cost or vehicle deletion, and backup/PDF inclusion options;
 - encrypted media cleanup after replacement and owner deletion;
-- backup export, wrong-password failure, restore, and old-backup compatibility;
+- open fuel receipt capture (one to five photos), cold-start behavior, completion/discard, retention, orphan cleanup, combined reminders, and backup/PDF exclusion;
+- backup export, wrong-password failure, restore, same-ID vehicle merge with local open receipts, and old-backup compatibility;
 - PDF combinations for costs, notes, photos, documents, and document pages;
 - English/German switching, long labels, empty states, and Clear View mode.
 

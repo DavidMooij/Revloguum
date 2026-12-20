@@ -9,6 +9,7 @@ import type { RootStackParamList } from '../../app/navigation/routes';
 import { getDatabase } from '../../data/db/database';
 import { SQLiteDocumentRepo } from '../../data/repositories/SQLiteDocumentRepo';
 import { SQLiteFuelRepo } from '../../data/repositories/SQLiteFuelRepo';
+import { SQLiteOpenFuelReceiptRepo } from '../../data/repositories/SQLiteOpenFuelReceiptRepo';
 import { SQLiteVehicleRepo } from '../../data/repositories/SQLiteVehicleRepo';
 import { SQLiteVehicleCostRepo } from '../../data/repositories/SQLiteVehicleCostRepo';
 import type { Vehicle } from '../../domain/entities/Vehicle';
@@ -42,7 +43,8 @@ export default function VehicleManagementScreen() {
     services: 0,
     payments: 0,
     documents: 0,
-    fuel: 0
+    fuel: 0,
+    openFuelReceipts: 0
   });
   const [loading, setLoading] = useState(true);
 
@@ -52,11 +54,12 @@ export default function VehicleManagementScreen() {
       void (async () => {
         setLoading(true);
         const db = await getDatabase();
-        const [loadedVehicle, paymentIntervals, documents, fuelStats] = await Promise.all([
+        const [loadedVehicle, paymentIntervals, documents, fuelStats, openFuelReceipts] = await Promise.all([
           new SQLiteVehicleRepo(db).getById(vehicleId),
           new SQLiteVehicleCostRepo(db).getIntervals(vehicleId),
           new SQLiteDocumentRepo(db).getForOwner('vehicle', vehicleId),
-          new SQLiteFuelRepo(db).getStats({ vehicleId })
+          new SQLiteFuelRepo(db).getStats({ vehicleId }),
+          new SQLiteOpenFuelReceiptRepo(db).getAll({ vehicleId })
         ]);
         if (!active) return;
         setVehicle(loadedVehicle);
@@ -64,7 +67,8 @@ export default function VehicleManagementScreen() {
           services: loadedVehicle?.serviceIntervals.length ?? 0,
           payments: paymentIntervals.length,
           documents: documents.length,
-          fuel: fuelStats.totalEntries
+          fuel: fuelStats.totalEntries,
+          openFuelReceipts: openFuelReceipts.length
         });
         setLoading(false);
       })();
@@ -131,6 +135,15 @@ export default function VehicleManagementScreen() {
                   title: t('documents.vehicleTitle')
                 })
               }
+            />
+            <ManagementItem
+              icon="camera"
+              title={t('fuelReceipts.title')}
+              subtitle={t('fuelReceipts.managementHint')}
+              count={counts.openFuelReceipts}
+              tint={colors.accentBright}
+              tintMuted={colors.accentMuted}
+              onPress={() => navigation.navigate('OpenFuelReceipts', { vehicleId })}
             />
           </View>
         </ScrollView>

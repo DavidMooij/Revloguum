@@ -32,4 +32,6 @@ export type RootStackParamList = {
   Timeline: { vehicleId: string };
   ExportPdf: undefined;
   NotificationSettings: undefined;
+  FuelSettings: undefined;
+  OpenFuelReceipts: { vehicleId?: string; receiptId?: string };
 };

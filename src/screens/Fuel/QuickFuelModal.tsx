@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FontAwesome5 as Icon } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import type { Vehicle } from '../../domain/entities/Vehicle';
 import type { FuelEntry } from '../../domain/entities/FuelEntry';
 import { colors } from '../../theme/colors';
@@ -24,14 +25,25 @@ import { haptic } from '@/utils/haptics';
 import DatePickerField from '../AddEntry/components/DatePickerField';
 import { useOdometerTimelineValidation } from '../../hooks/useOdometerTimelineValidation';
 import ModalDragHandle from '../components/ModalDragHandle';
+import FuelPhotoStrip from './components/FuelPhotoStrip';
+import FuelPhotoViewerModal from './components/FuelPhotoViewerModal';
+import type { CreateOpenFuelReceiptInput, OpenFuelReceipt } from '@/domain/entities/OpenFuelReceipt';
+import { deleteEncryptedImage, encryptImage } from '@/security/imageEncryption';
+import { useFeedback } from '@/screens/components/feedback/Feedbackprovider';
 
 interface Props {
   visible: boolean;
-  onClose: () => void;
-  onSave: (data: { dateTs: number; odometerKm: number; liters: number; cost: number; notes: string | null }) => Promise<void>;
+  onClose: (pendingReceipt?: CreateOpenFuelReceiptInput) => void;
+  onSave: (
+    data: { dateTs: number; odometerKm: number; liters: number; cost: number; notes: string | null },
+    vehicleId?: string
+  ) => Promise<void>;
   vehicle: Vehicle;
+  vehicles?: Vehicle[];
   lastEntry: FuelEntry | null;
   editEntry?: FuelEntry | null;
+  openReceipt?: OpenFuelReceipt | null;
+  onDiscard?: () => void;
 }
 
 type PriceSource = 'total' | 'perLiter';
@@ -57,10 +69,22 @@ function FormField({ label, children, error }: { label: string; children: React.
   );
 }
 
-export default function QuickFuelModal({ visible, onClose, onSave, vehicle, lastEntry, editEntry }: Props) {
+export default function QuickFuelModal({
+  visible,
+  onClose,
+  onSave,
+  vehicle,
+  vehicles,
+  lastEntry,
+  editEntry,
+  openReceipt,
+  onDiscard
+}: Props) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const { showToast } = useFeedback();
   const { height: windowHeight } = useWindowDimensions();
+  const isCompact = !!editEntry;
   const sheetBottomOffset = useRef(new Animated.Value(0)).current;
   const validateOdometerTimeline = useOdometerTimelineValidation();
   const [dateTs, setDateTs] = useState(Date.now());
@@ -74,9 +98,15 @@ export default function QuickFuelModal({ visible, onClose, onSave, vehicle, last
   const [saving, setSaving] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [odometerTimelineError, setOdometerTimelineError] = useState<string | null>(null);
+  const [selectedVehicleId, setSelectedVehicleId] = useState(vehicle.id);
+  const [photoPaths, setPhotoPaths] = useState<string[]>([]);
+  const [capturedAt, setCapturedAt] = useState(Date.now());
+  const [addingPhoto, setAddingPhoto] = useState(false);
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
 
-  const defaultPrice = vehicle.defaultFuelPrice ?? (lastEntry && lastEntry.liters > 0 ? lastEntry.cost / lastEntry.liters : 2.05);
-  const kmSinceLast = lastEntry ? vehicle.currentOdometer - lastEntry.odometerKm : 0;
+  const selectedVehicle = vehicles?.find((item) => item.id === selectedVehicleId) ?? vehicle;
+  const selectedLastEntry = selectedVehicle.id === vehicle.id ? lastEntry : null;
+  const kmSinceLast = selectedLastEntry ? selectedVehicle.currentOdometer - selectedLastEntry.odometerKm : 0;
 
   useEffect(() => {
     const showSubscription = Keyboard.addListener('keyboardDidShow', (event) => {
@@ -104,17 +134,22 @@ export default function QuickFuelModal({ visible, onClose, onSave, vehicle, last
     if (visible) {
       setNotesHeight(48);
       setOdometerTimelineError(null);
+      setSelectedVehicleId(openReceipt?.vehicleId ?? vehicle.id);
+      setPhotoPaths(openReceipt?.photoPaths ?? []);
+      setCapturedAt(openReceipt?.capturedAt ?? Date.now());
+      setAddingPhoto(false);
+      setViewerIndex(null);
       if (editEntry) {
         setDateTs(editEntry.dateTs);
         setOdometer(String(editEntry.odometerKm));
         setLitersInput(editEntry.liters.toFixed(2));
-        const perLiter = editEntry.liters > 0 ? editEntry.cost / editEntry.liters : defaultPrice;
+        const perLiter = editEntry.liters > 0 ? editEntry.cost / editEntry.liters : (vehicle.defaultFuelPrice ?? 2.05);
         setPricePerLiterInput(perLiter.toFixed(2));
         setPriceSource('total');
         setTotalInput(editEntry.cost.toFixed(2));
         setNotes(editEntry.notes);
       } else {
-        setDateTs(Date.now());
+        setDateTs(openReceipt?.capturedAt ?? Date.now());
         setOdometer('');
         setLitersInput('');
         setPricePerLiterInput('');
@@ -125,7 +160,7 @@ export default function QuickFuelModal({ visible, onClose, onSave, vehicle, last
       setSaving(false);
       setSubmitted(false);
     }
-  }, [visible, editEntry, defaultPrice]);
+  }, [visible, editEntry, openReceipt, vehicle.id, vehicle.defaultFuelPrice]);
 
   const liters = parseAmount(litersInput);
   const pricePerLiter = parseAmount(pricePerLiterInput);
@@ -165,6 +200,36 @@ export default function QuickFuelModal({ visible, onClose, onSave, vehicle, last
     if (liters > 0) setTotalInput((liters * nextPricePerLiter).toFixed(2));
   };
 
+  const handleAddPhoto = async () => {
+    if (addingPhoto || photoPaths.length >= 5) return;
+    setAddingPhoto(true);
+    try {
+      const permission = await ImagePicker.requestCameraPermissionsAsync();
+      if (!permission.granted) {
+        showToast({ titleKey: 'fuelReceipts.cameraPermissionDenied', variant: 'warning' });
+        return;
+      }
+      const result = await ImagePicker.launchCameraAsync({ quality: 0.8 });
+      if (result.canceled || !result.assets[0]) return;
+      const encryptedPath = await encryptImage(result.assets[0].uri);
+      if (photoPaths.length === 0) setCapturedAt(Date.now());
+      setPhotoPaths((current) => [...current, encryptedPath]);
+    } catch {
+      showToast({ titleKey: 'fuelReceipts.captureError', variant: 'error' });
+    } finally {
+      setAddingPhoto(false);
+    }
+  };
+
+  const handleClose = useCallback(() => {
+    if (saving || addingPhoto) return;
+    if (!openReceipt && !editEntry && photoPaths.length > 0) {
+      onClose({ vehicleId: selectedVehicleId, capturedAt, photoPaths });
+      return;
+    }
+    onClose();
+  }, [saving, addingPhoto, openReceipt, editEntry, photoPaths, onClose, selectedVehicleId, capturedAt]);
+
   const handleSave = useCallback(async () => {
     setSubmitted(true);
     if (!canSave) {
@@ -173,7 +238,7 @@ export default function QuickFuelModal({ visible, onClose, onSave, vehicle, last
     }
     setSaving(true);
     try {
-      const timelineIssue = await validateOdometerTimeline(vehicle.id, dateTs, enteredOdometer, editEntry ? [editEntry.id] : []);
+      const timelineIssue = await validateOdometerTimeline(selectedVehicleId, dateTs, enteredOdometer, editEntry ? [editEntry.id] : []);
       if (timelineIssue) {
         setOdometerTimelineError(
           t(timelineIssue.kind === 'belowPrevious' ? 'common.odometerBelowTimeline' : 'common.odometerAboveTimeline', {
@@ -184,33 +249,64 @@ export default function QuickFuelModal({ visible, onClose, onSave, vehicle, last
         return;
       }
 
-      await onSave({
-        dateTs,
-        odometerKm: enteredOdometer,
-        liters: Math.round(liters * 100) / 100,
-        cost: totalCost,
-        notes: notes?.trim() || null
-      });
+      await onSave(
+        {
+          dateTs,
+          odometerKm: enteredOdometer,
+          liters: Math.round(liters * 100) / 100,
+          cost: totalCost,
+          notes: notes?.trim() || null
+        },
+        selectedVehicleId
+      );
+      if (!openReceipt && photoPaths.length > 0) {
+        await Promise.all(photoPaths.map((path) => deleteEncryptedImage(path).catch(() => {})));
+      }
       haptic.success();
       onClose();
     } finally {
       setSaving(false);
     }
-  }, [canSave, validateOdometerTimeline, vehicle.id, dateTs, enteredOdometer, editEntry, t, liters, totalCost, notes, onSave, onClose]);
+  }, [
+    canSave,
+    validateOdometerTimeline,
+    selectedVehicleId,
+    dateTs,
+    enteredOdometer,
+    editEntry,
+    t,
+    liters,
+    totalCost,
+    notes,
+    onSave,
+    onClose,
+    openReceipt,
+    photoPaths
+  ]);
 
   const fillPct =
-    vehicle.tankCapacityLiters !== null && vehicle.tankCapacityLiters > 0
-      ? Math.min(100, Math.round((liters / vehicle.tankCapacityLiters) * 100))
+    selectedVehicle.tankCapacityLiters !== null && selectedVehicle.tankCapacityLiters > 0
+      ? Math.min(100, Math.round((liters / selectedVehicle.tankCapacityLiters) * 100))
       : 0;
-  const vehicleName = vehicle.nickname ?? `${vehicle.make} ${vehicle.model}`;
+  const vehicleName = selectedVehicle.nickname ?? `${selectedVehicle.make} ${selectedVehicle.model}`;
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={handleClose}>
       <View style={styles.overlay}>
-        <TouchableOpacity style={StyleSheet.absoluteFill} onPress={onClose} activeOpacity={1} />
+        <TouchableOpacity style={StyleSheet.absoluteFill} onPress={handleClose} activeOpacity={1} />
         <View style={styles.keyboardArea}>
-          <Animated.View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.md), marginBottom: sheetBottomOffset }]}>
-            <ModalDragHandle onClose={onClose} disabled={saving} style={styles.handle} />
+          <Animated.View
+            style={[
+              styles.sheet,
+              isCompact ? styles.sheetCompact : styles.sheetFull,
+              {
+                paddingTop: isCompact ? spacing.xl : insets.top + spacing.md,
+                paddingBottom: Math.max(insets.bottom, spacing.md),
+                marginBottom: sheetBottomOffset
+              }
+            ]}
+          >
+            <ModalDragHandle onClose={handleClose} disabled={saving} style={styles.handle} />
             <View style={styles.header}>
               <View style={styles.headerLeft}>
                 <Text style={styles.vehicleName} numberOfLines={1}>
@@ -219,21 +315,62 @@ export default function QuickFuelModal({ visible, onClose, onSave, vehicle, last
                 {kmSinceLast > 0 && <Text style={styles.kmSince}>{t('fuel.kmSinceLast', { km: kmSinceLast.toLocaleString() })}</Text>}
               </View>
               <View style={styles.headerRight}>
-                <Text style={styles.formTitle}>{editEntry ? t('fuel.editTitle') : t('fuel.newTitle')}</Text>
-                {lastEntry && (
+                <Text style={styles.formTitle}>
+                  {openReceipt ? t('fuelReceipts.editTitle') : editEntry ? t('fuel.editTitle') : t('fuel.newTitle')}
+                </Text>
+                {selectedLastEntry && (
                   <Text style={[styles.hint, styles.lastTank]} numberOfLines={1}>
-                    {t('fuel.lastTankAt', { km: lastEntry.odometerKm.toLocaleString() })}
+                    {t('fuel.lastTankAt', { km: selectedLastEntry.odometerKm.toLocaleString() })}
                   </Text>
                 )}
               </View>
             </View>
 
             <ScrollView
-              style={[styles.formScroll, { maxHeight: Math.max(160, windowHeight * 0.72) }]}
+              style={isCompact ? [styles.formScrollCompact, { maxHeight: Math.max(160, windowHeight * 0.72) }] : styles.formScrollFull}
               contentContainerStyle={styles.formContent}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
+              {vehicles && vehicles.length > 1 && !editEntry ? (
+                <FormField label={t('fuelReceipts.vehicle')}>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.vehicleRow}
+                    keyboardShouldPersistTaps="handled"
+                  >
+                    {vehicles.map((item) => {
+                      const selected = item.id === selectedVehicleId;
+                      return (
+                        <TouchableOpacity
+                          key={item.id}
+                          style={[styles.vehicleChip, selected && styles.vehicleChipSelected]}
+                          onPress={() => {
+                            setSelectedVehicleId(item.id);
+                            setOdometerTimelineError(null);
+                          }}
+                        >
+                          <Text style={[styles.vehicleChipText, selected && styles.vehicleChipTextSelected]}>
+                            {item.nickname ?? `${item.make} ${item.model}`}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
+                </FormField>
+              ) : null}
+
+              {!editEntry ? (
+                <FuelPhotoStrip
+                  photoPaths={photoPaths}
+                  adding={addingPhoto}
+                  allowAdd={!openReceipt}
+                  onAdd={() => void handleAddPhoto()}
+                  onPressPhoto={setViewerIndex}
+                />
+              ) : null}
+
               <FormField label={t('common.date')}>
                 <DatePickerField
                   value={dateTs}
@@ -250,7 +387,7 @@ export default function QuickFuelModal({ visible, onClose, onSave, vehicle, last
                   submitted && odometer === ''
                     ? t('fuel.requiredField')
                     : odometerInvalid
-                      ? t('fuel.invalidOdometerMessage', { km: vehicle.currentOdometer.toLocaleString() })
+                      ? t('fuel.invalidOdometerMessage', { km: selectedVehicle.currentOdometer.toLocaleString() })
                       : (odometerTimelineError ?? undefined)
                 }
               >
@@ -277,7 +414,7 @@ export default function QuickFuelModal({ visible, onClose, onSave, vehicle, last
                   keyboardType="decimal-pad"
                 />
               </FormField>
-              {vehicle.tankCapacityLiters !== null && vehicle.tankCapacityLiters > 0 ? (
+              {selectedVehicle.tankCapacityLiters !== null && selectedVehicle.tankCapacityLiters > 0 ? (
                 <View style={styles.fillIndicator}>
                   <View style={styles.barTrack}>
                     <View style={[styles.barFill, { width: `${fillPct}%` }]} />
@@ -332,9 +469,20 @@ export default function QuickFuelModal({ visible, onClose, onSave, vehicle, last
             </ScrollView>
 
             <View style={styles.actionRow}>
-              <TouchableOpacity style={[styles.actionButton, styles.cancelButton]} onPress={onClose} disabled={saving}>
+              <TouchableOpacity style={[styles.actionButton, styles.cancelButton]} onPress={handleClose} disabled={saving}>
                 <Text style={styles.cancelText}>{t('common.cancel')}</Text>
               </TouchableOpacity>
+              {openReceipt && onDiscard ? (
+                <TouchableOpacity
+                  style={[styles.discardButton, saving && styles.saveDisabled]}
+                  onPress={onDiscard}
+                  disabled={saving}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('fuelReceipts.discard')}
+                >
+                  <Icon name="trash-alt" size={17} color={colors.dangerText} />
+                </TouchableOpacity>
+              ) : null}
               <TouchableOpacity
                 style={[styles.actionButton, styles.saveButton, saving && styles.saveDisabled]}
                 onPress={handleSave}
@@ -346,6 +494,8 @@ export default function QuickFuelModal({ visible, onClose, onSave, vehicle, last
           </Animated.View>
         </View>
       </View>
+
+      <FuelPhotoViewerModal photoPaths={photoPaths} index={viewerIndex} onChange={setViewerIndex} onClose={() => setViewerIndex(null)} />
     </Modal>
   );
 }
@@ -358,14 +508,14 @@ const styles = StyleSheet.create({
   },
   keyboardArea: { flex: 1, justifyContent: 'flex-end' },
   sheet: {
-    flexShrink: 1,
-    maxHeight: '98%',
     backgroundColor: colors.bg1,
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.xl,
     gap: spacing.md,
     overflow: 'hidden'
   },
+  sheetFull: { flex: 1 },
+  sheetCompact: { flexShrink: 1, maxHeight: '98%' },
   handle: {
     backgroundColor: colors.border2,
     alignSelf: 'center'
@@ -389,7 +539,8 @@ const styles = StyleSheet.create({
   },
   formTitle: { ...typography.overline, color: colors.text2 },
   lastTank: { textAlign: 'right' },
-  formScroll: { flexGrow: 0, flexShrink: 1 },
+  formScrollFull: { flex: 1 },
+  formScrollCompact: { flexGrow: 0, flexShrink: 1 },
   formContent: { gap: spacing.md },
   field: { gap: spacing.xs },
   fieldLabel: { ...typography.overline },
@@ -425,6 +576,19 @@ const styles = StyleSheet.create({
   priceInputsRow: { flexDirection: 'row', gap: spacing.md },
   priceInputColumn: { flex: 1 },
   notesInput: { minHeight: 48 },
+  vehicleRow: { gap: spacing.sm },
+  vehicleChip: {
+    minHeight: 42,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: colors.border1,
+    backgroundColor: colors.bg2
+  },
+  vehicleChipSelected: { backgroundColor: colors.accentMuted, borderColor: colors.accent },
+  vehicleChipText: { ...typography.bodySmall, color: colors.text1 },
+  vehicleChipTextSelected: { color: colors.accentText, fontWeight: '700' },
   actionRow: {
     flexDirection: 'row',
     gap: spacing.md,
@@ -443,6 +607,16 @@ const styles = StyleSheet.create({
     borderColor: colors.border1
   },
   cancelText: { ...typography.button, color: colors.text1 },
+  discardButton: {
+    width: 52,
+    height: 52,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.danger,
+    backgroundColor: colors.dangerMuted
+  },
   saveButton: { backgroundColor: colors.accent },
   saveText: {
     ...typography.button,

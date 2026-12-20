@@ -103,9 +103,10 @@ Revloguum targets people who manage one or more vehicles and want to document se
 
 **Flow:**
 
-1. The user triggers the quick-refuel action.
-2. A single-page refuel form opens for the active vehicle, with date, odometer, litres, price and notes visible together. The date defaults to today and can be changed.
-3. After saving, the Dashboard, odometer, and refuel analytics are updated.
+1. The user taps or holds the quick-refuel button. By default, tapping opens fuel-receipt capture (UC-017) and holding opens the form; the two actions can be swapped in Fuel settings.
+2. The single-page refuel form contains date, odometer, litres, price and notes. The date defaults to today and can be changed. Optional photos can be captured above the same form without creating a separate modal type.
+3. After saving, the Dashboard, odometer, and refuel analytics are updated. Regular fuel entries do not retain receipt photos.
+4. If a new form containing photos is closed without saving, those photos become an open fuel receipt (UC-017). Closing a form without photos behaves as before.
 
 ### UC-014: Update the odometer manually
 
@@ -156,6 +157,32 @@ Revloguum targets people who manage one or more vehicles and want to document se
 
 - With no entries, an empty state and a filter reset are offered.
 - The search and filter bar hides while scrolling down and reappears when scrolling up.
+
+### UC-017: Capture and complete open fuel receipts
+
+**Prerequisite:** At least one vehicle exists. Camera access is required only for photo capture.
+
+**Capture flow:**
+
+1. The default tap action opens the camera immediately. The last active vehicle is preselected and can be changed before saving.
+2. After each photo, a preview offers Retake, Another photo, and Done. A receipt contains one to five photos; Another photo disappears on the fifth photo.
+3. Done creates an open receipt without requiring a fuel form and confirms it with a short toast. Cancelling with photos asks for discard confirmation; cancelling without a photo creates nothing.
+4. If camera permission is denied after a Dashboard action, the normal quick-fuel form opens with a short explanation. The optional cold-start camera instead returns silently to the Dashboard.
+5. Fuel settings can enable the camera only for a cold app start, configure tap/hold actions, reminders, and a retention period of 1, 7, 30, or 90 days, or no automatic deletion. Defaults are tap for camera, hold for form, cold-start camera off, reminders on after three hours, and 90-day retention.
+
+**Completion flow:**
+
+1. The Dashboard shows a count only for open receipts belonging to the selected vehicle and notes an approaching expiry. One receipt opens directly; several open the oldest-first overview. The same overview is linked at the bottom of vehicle management.
+2. Receipt rows show a thumbnail, capture date/time, vehicle, and expiry. Swiping offers confirmed discard.
+3. Opening a receipt shows its photos above the normal quick-fuel form. Photos can be enlarged. Capture date is prefilled, the vehicle can be changed, and the normal odometer timeline validation applies.
+4. Saving creates a regular fuel entry and then removes the open receipt, its photos, and its scheduled reminder. Discarding requires confirmation and removes the same data. Merely closing leaves the receipt unchanged.
+5. Receipts and photos are removed when their retention period expires at app launch or when another receipt is created. Startup also removes orphaned files and receipts with missing files.
+
+**Reminders and exports:**
+
+- Open receipts produce one combined local notification, not one visible notification per receipt. The first reminder follows the configured delay or daily time; an ignored first reminder has at most one follow-up on the next day. Times from 22:00 through 08:00 move to 08:00.
+- Receipt reminders do not request notification permission themselves and are skipped silently if it is missing. Tapping a notification opens one receipt directly or the combined overview.
+- Open receipts are intentionally short-lived and are **not included in JSON backups or PDF exports**. Complete them as regular fuel entries before exporting if their details should be retained. Regular fuel entries do not support attached photos.
 
 ## 4. Garage and vehicles
 
@@ -699,7 +726,7 @@ Each payment-history entry is shown as a separate block, with its own photo dire
 
 **Important note:** The password is required for later import. The app does not provide recovery for a forgotten export password.
 
-If a referenced vehicle, service, cost or document image cannot be read, backup export fails instead of silently omitting it.
+If a referenced vehicle, service, cost or document image cannot be read, backup export fails instead of silently omitting it. Open fuel receipts and their photos are deliberately excluded because they are short-lived; see UC-017.
 
 ### UC-101: Import backup
 

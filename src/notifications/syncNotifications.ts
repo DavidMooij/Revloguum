@@ -9,6 +9,7 @@ import { SQLiteServiceTypeRepo } from '@/data/repositories/SQLiteServiceTypeRepo
 import i18n from '@/i18n';
 import { computeServiceDueStatus, isOverdueByKm, isServiceOverdue, isUpcomingByKm } from '@/domain/services/serviceDue';
 import { computePaymentDueOccurrences } from '@/domain/services/paymentDue';
+import { syncOpenFuelReceiptNotifications } from '@/notifications/syncOpenFuelReceiptNotifications';
 
 const CHANNEL_ID = 'revlog-reminders';
 const NS = 'revlog-local-reminder';
@@ -278,6 +279,7 @@ async function initLocalNotifications(): Promise<void> {
 }
 
 export async function syncNotifications(): Promise<void> {
+  await syncOpenFuelReceiptNotifications();
   try {
     await initLocalNotifications();
 

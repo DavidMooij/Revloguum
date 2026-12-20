@@ -272,6 +272,13 @@ export default function SettingsScreen() {
           />
           <Divider />
           <SettingsRow
+            icon="gas-pump"
+            label={t('settings.fuel')}
+            sublabel={t('settings.fuelHint')}
+            onPress={() => navigation.navigate('FuelSettings')}
+          />
+          <Divider />
+          <SettingsRow
             icon="globe"
             label={t('settings.language')}
             sublabel={t('settings.languageHint')}

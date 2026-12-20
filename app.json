@@ -49,7 +49,7 @@
         "expo-image-picker",
         {
           "photosPermission": "Revloguum uses selected photos for vehicle images, service records, and document pages.",
-          "cameraPermission": "Revloguum uses your camera to photograph service records and document pages."
+          "cameraPermission": "Revloguum uses your camera to photograph service records, document pages, and fuel receipts."
         }
       ],
       [
