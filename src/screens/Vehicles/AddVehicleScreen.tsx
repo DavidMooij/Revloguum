@@ -121,7 +121,9 @@ export default function AddVehicleScreen() {
     const residual = residualValue.trim() ? Number.parseFloat(residualValue) : null;
     if (residualValue.trim() && (!Number.isFinite(residual) || residual! < 0)) errs.residualValue = t('vehicles.errorResidualValueInvalid');
     const capacity = tankCapacityLiters.trim() ? parseFloat(tankCapacityLiters) : NaN;
-    if (isNaN(capacity) || capacity <= 0) errs.tankCapacity = t('vehicles.errorTankCapacityRequired');
+    if (tankCapacityLiters.trim() && (!Number.isFinite(capacity) || capacity <= 0)) {
+      errs.tankCapacity = t('vehicles.errorTankCapacityInvalid');
+    }
     setErrors(errs);
     return Object.keys(errs).length === 0;
   }, [make, model, odometer, purchasePrice, residualValue, tankCapacityLiters, t]);
@@ -339,7 +341,7 @@ export default function AddVehicleScreen() {
           <Text style={styles.sectionHint}>{t('vehicles.tankSettingsHint')}</Text>
           <View style={styles.row}>
             <TextInputField
-              label={t('vehicles.tankCapacity') + ' *'}
+              label={t('vehicles.tankCapacity')}
               value={tankCapacityLiters}
               onChangeText={setTankCapacityLiters}
               keyboardType="decimal-pad"

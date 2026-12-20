@@ -277,12 +277,14 @@ export default function QuickFuelModal({ visible, onClose, onSave, vehicle, last
                   keyboardType="decimal-pad"
                 />
               </FormField>
-              <View style={styles.fillIndicator}>
-                <View style={styles.barTrack}>
-                  <View style={[styles.barFill, { width: `${fillPct}%` }]} />
+              {vehicle.tankCapacityLiters !== null && vehicle.tankCapacityLiters > 0 ? (
+                <View style={styles.fillIndicator}>
+                  <View style={styles.barTrack}>
+                    <View style={[styles.barFill, { width: `${fillPct}%` }]} />
+                  </View>
+                  <Text style={styles.hint}>{t('fuel.tankPercent', { pct: fillPct })}</Text>
                 </View>
-                <Text style={styles.hint}>{t('fuel.tankPercent', { pct: fillPct })}</Text>
-              </View>
+              ) : null}
 
               <View style={styles.priceInputsRow}>
                 <View style={styles.priceInputColumn}>
