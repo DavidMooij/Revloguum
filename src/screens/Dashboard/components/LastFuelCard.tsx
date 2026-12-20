@@ -23,16 +23,23 @@ const TREND_EPSILON = 0.05;
 export default function LastFuelCard({ entry, consumption, consumptionTrend, onPress, t }: Props) {
   const pricePerLiter = entry && entry.liters > 0 ? entry.cost / entry.liters : null;
 
-  const trendDirection =
-    consumptionTrend == null ? null : consumptionTrend < -TREND_EPSILON ? 'down' : consumptionTrend > TREND_EPSILON ? 'up' : 'flat';
+  let trendDirection: 'down' | 'up' | 'flat' | null = null;
+  if (consumptionTrend != null) {
+    if (consumptionTrend < -TREND_EPSILON) trendDirection = 'down';
+    else if (consumptionTrend > TREND_EPSILON) trendDirection = 'up';
+    else trendDirection = 'flat';
+  }
+
+  let trendLabel = t('dashboard.consumptionSame');
+  if (trendDirection === 'down') trendLabel = t('dashboard.consumptionLower');
+  else if (trendDirection === 'up') trendLabel = t('dashboard.consumptionHigher');
+
+  let trendIcon = 'minus';
+  if (trendDirection === 'down') trendIcon = 'arrow-down';
+  else if (trendDirection === 'up') trendIcon = 'arrow-up';
+
   const trendColor = colors.text1;
   const trendBackground = colors.bg2;
-  const trendLabel =
-    trendDirection === 'down'
-      ? t('dashboard.consumptionLower')
-      : trendDirection === 'up'
-        ? t('dashboard.consumptionHigher')
-        : t('dashboard.consumptionSame');
 
   return (
     <TouchableOpacity style={styles.card} activeOpacity={0.85} onPress={onPress}>
@@ -70,11 +77,7 @@ export default function LastFuelCard({ entry, consumption, consumptionTrend, onP
 
               {trendDirection && (
                 <View style={[styles.trendPill, { backgroundColor: trendBackground }]} accessible accessibilityLabel={trendLabel}>
-                  <Icon
-                    name={trendDirection === 'down' ? 'arrow-down' : trendDirection === 'up' ? 'arrow-up' : 'minus'}
-                    size={9}
-                    color={trendColor}
-                  />
+                  <Icon name={trendIcon} size={9} color={trendColor} />
                   {consumptionTrend != null && trendDirection !== 'flat' && (
                     <Text style={[styles.trendText, { color: trendColor }]}>{Math.abs(consumptionTrend).toFixed(1)}</Text>
                   )}

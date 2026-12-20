@@ -8,6 +8,7 @@ import { FontAwesome5 as Icon } from '@expo/vector-icons';
 import type { RootStackParamList } from '../../app/navigation/routes';
 import { getDatabase } from '../../data/db/database';
 import { SQLiteDocumentRepo } from '../../data/repositories/SQLiteDocumentRepo';
+import { SQLiteFuelRepo } from '../../data/repositories/SQLiteFuelRepo';
 import { SQLiteVehicleRepo } from '../../data/repositories/SQLiteVehicleRepo';
 import { SQLiteVehicleCostRepo } from '../../data/repositories/SQLiteVehicleCostRepo';
 import type { Vehicle } from '../../domain/entities/Vehicle';
@@ -40,7 +41,8 @@ export default function VehicleManagementScreen() {
   const [counts, setCounts] = useState({
     services: 0,
     payments: 0,
-    documents: 0
+    documents: 0,
+    fuel: 0
   });
   const [loading, setLoading] = useState(true);
 
@@ -50,17 +52,19 @@ export default function VehicleManagementScreen() {
       void (async () => {
         setLoading(true);
         const db = await getDatabase();
-        const [loadedVehicle, paymentIntervals, documents] = await Promise.all([
+        const [loadedVehicle, paymentIntervals, documents, fuelStats] = await Promise.all([
           new SQLiteVehicleRepo(db).getById(vehicleId),
           new SQLiteVehicleCostRepo(db).getIntervals(vehicleId),
-          new SQLiteDocumentRepo(db).getForOwner('vehicle', vehicleId)
+          new SQLiteDocumentRepo(db).getForOwner('vehicle', vehicleId),
+          new SQLiteFuelRepo(db).getStats({ vehicleId })
         ]);
         if (!active) return;
         setVehicle(loadedVehicle);
         setCounts({
           services: loadedVehicle?.serviceIntervals.length ?? 0,
           payments: paymentIntervals.length,
-          documents: documents.length
+          documents: documents.length,
+          fuel: fuelStats.totalEntries
         });
         setLoading(false);
       })();
@@ -85,6 +89,15 @@ export default function VehicleManagementScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.menu}>
+            <ManagementItem
+              icon="gas-pump"
+              title={t('vehicles.fuelHistory')}
+              subtitle={t('vehicles.fuelHistoryNavHint')}
+              count={counts.fuel}
+              tint={colors.accentBright}
+              tintMuted={colors.accentMuted}
+              onPress={() => navigation.navigate('VehicleFuelHistory', { vehicleId })}
+            />
             <ManagementItem
               icon="bell"
               title={t('vehicles.serviceIntervals')}
@@ -136,7 +149,7 @@ function ManagementItem({ icon, title, subtitle, count, tint, tintMuted, onPress
         <Text style={styles.itemTitle} numberOfLines={1}>
           {title}
         </Text>
-        <Text style={styles.itemSubtitle} numberOfLines={1}>
+        <Text style={styles.itemSubtitle} numberOfLines={2}>
           {subtitle}
         </Text>
       </View>

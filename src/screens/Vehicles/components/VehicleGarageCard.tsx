@@ -15,7 +15,7 @@ interface Props {
   vehicle: Vehicle;
   width: number;
   serviceCount: number;
-  totalFuelLiters: number;
+  totalTimelineEntries: number;
   totalOtherCost: number;
   onEdit: () => void;
   onManage: () => void;
@@ -26,7 +26,7 @@ export default function VehicleGarageCard({
   vehicle,
   width,
   serviceCount,
-  totalFuelLiters,
+  totalTimelineEntries,
   totalOtherCost,
   onEdit,
   onManage,
@@ -65,7 +65,7 @@ export default function VehicleGarageCard({
 
         <VehicleNavGrid
           totalServices={serviceCount}
-          totalFuelLiters={totalFuelLiters}
+          totalTimelineEntries={totalTimelineEntries}
           totalOtherCost={totalOtherCost}
           onNavigate={onNavigate}
         />

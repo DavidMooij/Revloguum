@@ -16,6 +16,7 @@ import VehicleHistoryScreen from '@/screens/Vehicles/VehicleHistoryScreen';
 import VehicleFuelHistoryScreen from '@/screens/Vehicles/VehicleFuelHistoryScreen';
 import KmUpdatesScreen from '@/screens/KmUpdates/KmUpdatesScreen';
 import VehicleStatsScreen from '@/screens/Vehicles/VehicleStatsScreen';
+import TimelineScreen from '@/screens/Timeline/TimelineScreen';
 import VehicleScreen from '@/screens/Vehicles/VehicleScreen';
 import AddVehicleScreen from '@/screens/Vehicles/AddVehicleScreen';
 import VehicleDetailScreen from '@/screens/Vehicles/VehicleDetailScreen';
@@ -102,6 +103,7 @@ export default function RootNavigator() {
       <Stack.Screen name="VehicleFuelHistory" component={VehicleFuelHistoryScreen} />
       <Stack.Screen name="KmUpdates" component={KmUpdatesScreen} />
       <Stack.Screen name="VehicleStats" component={VehicleStatsScreen} />
+      <Stack.Screen name="Timeline" component={TimelineScreen} />
       <Stack.Screen name="ExportPdf" component={ExportPdfScreen} />
       <Stack.Screen name="NotificationSettings" component={NotificationSettingsScreen} />
     </Stack.Navigator>

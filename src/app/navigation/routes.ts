@@ -29,6 +29,7 @@ export type RootStackParamList = {
   VehicleFuelHistory: { vehicleId: string };
   KmUpdates: { vehicleId: string };
   VehicleStats: { vehicleId: string };
+  Timeline: { vehicleId: string };
   ExportPdf: undefined;
   NotificationSettings: undefined;
 };

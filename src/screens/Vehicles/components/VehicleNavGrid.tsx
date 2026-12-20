@@ -7,11 +7,11 @@ import { spacing, radius } from '../../../theme/spacing';
 import { typography } from '../../../theme/typography';
 import { formatCost } from '../../../utils/format';
 
-export type VehicleNavScreen = 'VehicleHistory' | 'VehicleFuelHistory' | 'VehicleCosts' | 'VehicleStats';
+export type VehicleNavScreen = 'VehicleHistory' | 'Timeline' | 'VehicleCosts' | 'VehicleStats';
 
 interface Props {
   totalServices: number;
-  totalFuelLiters: number;
+  totalTimelineEntries: number;
   totalOtherCost: number;
   onNavigate: (screen: VehicleNavScreen) => void;
 }
@@ -19,7 +19,7 @@ interface Props {
 const BLUE = '#60A5FA';
 const BLUE_MUTED = 'rgba(96,165,250,0.12)';
 
-export default function VehicleNavGrid({ totalServices, totalFuelLiters, totalOtherCost, onNavigate }: Props) {
+export default function VehicleNavGrid({ totalServices, totalTimelineEntries, totalOtherCost, onNavigate }: Props) {
   const { t } = useTranslation();
 
   const tiles: {
@@ -39,10 +39,10 @@ export default function VehicleNavGrid({ totalServices, totalFuelLiters, totalOt
       tintMuted: colors.accentMuted
     },
     {
-      label: t('vehicles.fuelHistory'),
-      value: `${totalFuelLiters.toFixed(0)} L`,
-      icon: 'gas-pump',
-      screen: 'VehicleFuelHistory',
+      label: t('timeline.title'),
+      value: String(totalTimelineEntries),
+      icon: 'stream',
+      screen: 'Timeline',
       tint: BLUE,
       tintMuted: BLUE_MUTED
     },

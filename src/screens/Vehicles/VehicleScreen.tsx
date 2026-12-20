@@ -11,8 +11,8 @@ import { spacing } from '../../theme/spacing';
 import { useVehicles } from '../../hooks/useVehicles';
 import { getDatabase } from '../../data/db/database';
 import { SQLiteServiceEntryRepo } from '../../data/repositories/SQLiteServiceEntryRepo';
-import { SQLiteFuelRepo } from '../../data/repositories/SQLiteFuelRepo';
 import { SQLiteVehicleCostRepo } from '../../data/repositories/SQLiteVehicleCostRepo';
+import { SQLiteTimelineRepo } from '../../data/repositories/SQLiteTimelineRepo';
 import VehicleGarageCard from './components/VehicleGarageCard';
 import AddVehicleCard from './components/AddVehicleCard';
 import type { Vehicle } from '../../domain/entities/Vehicle';
@@ -25,7 +25,7 @@ const ADD_CARD_ID = '__add_vehicle__';
 
 interface VehicleStats {
   count: number;
-  fuelLiters: number;
+  timelineCount: number;
   otherCost: number;
 }
 
@@ -44,19 +44,19 @@ export default function VehicleScreen() {
     if (vehicles.length === 0) return;
     const db = await getDatabase();
     const serviceRepo = new SQLiteServiceEntryRepo(db);
-    const fuelRepo = new SQLiteFuelRepo(db);
+    const timelineRepo = new SQLiteTimelineRepo(db);
     const costRepo = new SQLiteVehicleCostRepo(db);
     const results: Record<string, VehicleStats> = {};
     await Promise.all(
       vehicles.map(async (m) => {
-        const [count, fuelStats, otherCost] = await Promise.all([
+        const [count, timelineCount, otherCost] = await Promise.all([
           serviceRepo.getCountForVehicle(m.id),
-          fuelRepo.getStats({ vehicleId: m.id }),
+          timelineRepo.countForVehicle(m.id),
           costRepo.getTotalCost(m.id)
         ]);
         results[m.id] = {
           count,
-          fuelLiters: fuelStats.totalLiters,
+          timelineCount,
           otherCost
         };
       })
@@ -108,7 +108,7 @@ export default function VehicleScreen() {
               vehicle={item}
               width={SCREEN_WIDTH}
               serviceCount={stats[item.id]?.count ?? 0}
-              totalFuelLiters={stats[item.id]?.fuelLiters ?? 0}
+              totalTimelineEntries={stats[item.id]?.timelineCount ?? 0}
               totalOtherCost={stats[item.id]?.otherCost ?? 0}
               onEdit={() => navigation.navigate('AddVehicle', { editId: item.id })}
               onManage={() => navigation.navigate('VehicleManagement', { vehicleId: item.id })}

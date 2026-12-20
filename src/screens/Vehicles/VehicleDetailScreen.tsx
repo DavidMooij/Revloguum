@@ -12,8 +12,8 @@ import { spacing, radius } from '../../theme/spacing';
 import { getDatabase } from '../../data/db/database';
 import { SQLiteVehicleRepo } from '../../data/repositories/SQLiteVehicleRepo';
 import { SQLiteServiceEntryRepo } from '../../data/repositories/SQLiteServiceEntryRepo';
-import { SQLiteFuelRepo } from '../../data/repositories/SQLiteFuelRepo';
 import { SQLiteVehicleCostRepo } from '../../data/repositories/SQLiteVehicleCostRepo';
+import { SQLiteTimelineRepo } from '../../data/repositories/SQLiteTimelineRepo';
 import type { Vehicle } from '../../domain/entities/Vehicle';
 import { formatOdometer, formatVehicleName } from '../../utils/format';
 import { formatDate } from '../../utils/date';
@@ -36,29 +36,27 @@ export default function VehicleDetailScreen() {
   const [stats, setStats] = useState({
     totalServices: 0,
     lastServiceDate: null as string | null,
-    totalFuelCost: 0,
     totalOtherCost: 0,
-    totalFuelLiters: 0
+    totalTimelineEntries: 0
   });
 
   useFocusEffect(
     useCallback(() => {
       (async () => {
         const db = await getDatabase();
-        const [m, count, lastEntry, fuelStats, otherCost] = await Promise.all([
+        const [m, count, lastEntry, otherCost, timelineCount] = await Promise.all([
           new SQLiteVehicleRepo(db).getById(vehicleId),
           new SQLiteServiceEntryRepo(db).getCountForVehicle(vehicleId),
           new SQLiteServiceEntryRepo(db).getLastForVehicle(vehicleId),
-          new SQLiteFuelRepo(db).getStats({ vehicleId }),
-          new SQLiteVehicleCostRepo(db).getTotalCost(vehicleId)
+          new SQLiteVehicleCostRepo(db).getTotalCost(vehicleId),
+          new SQLiteTimelineRepo(db).countForVehicle(vehicleId)
         ]);
         setvehicle(m);
         setStats({
           totalServices: count,
           lastServiceDate: lastEntry ? formatDate(lastEntry.dateTs) : null,
-          totalFuelCost: fuelStats.totalCost,
           totalOtherCost: otherCost,
-          totalFuelLiters: fuelStats.totalLiters
+          totalTimelineEntries: timelineCount
         });
       })();
     }, [vehicleId])
@@ -72,9 +70,14 @@ export default function VehicleDetailScreen() {
         title={formatVehicleName(vehicle.make, vehicle.model, vehicle.nickname)}
         showBack
         rightElement={
-          <TouchableOpacity onPress={() => navigation.navigate('AddVehicle', { editId: vehicle.id })} hitSlop={8}>
-            <Icon name="pen" size={15} color={colors.text1} />
-          </TouchableOpacity>
+          <View style={styles.headerActions}>
+            <TouchableOpacity onPress={() => navigation.navigate('VehicleFuelHistory', { vehicleId })} hitSlop={8}>
+              <Icon name="gas-pump" size={15} color={colors.accent} />
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => navigation.navigate('AddVehicle', { editId: vehicle.id })} hitSlop={8}>
+              <Icon name="pen" size={15} color={colors.text1} />
+            </TouchableOpacity>
+          </View>
         }
       />
       <View style={styles.body}>
@@ -103,7 +106,7 @@ export default function VehicleDetailScreen() {
 
         <VehicleNavGrid
           totalServices={stats.totalServices}
-          totalFuelLiters={stats.totalFuelLiters}
+          totalTimelineEntries={stats.totalTimelineEntries}
           totalOtherCost={stats.totalOtherCost}
           onNavigate={(screen) => navigation.navigate(screen, { vehicleId })}
         />
@@ -114,6 +117,7 @@ export default function VehicleDetailScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg0 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   body: { flex: 1, paddingHorizontal: spacing.md },
   hero: { alignItems: 'center', paddingVertical: spacing.xl, gap: spacing.sm },
   heroImage: {
