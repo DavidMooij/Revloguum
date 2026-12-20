@@ -2,6 +2,32 @@
 
 Revloguum is a local-first vehicle journal for tracking maintenance, fuel, recurring payments, documents, and ownership costs without requiring an account or application backend.
 
+## Where did I put the service invoice?
+
+Your vehicle's history lives everywhere. A spreadsheet you stopped updating. Invoices in a drawer. Photos in your gallery. A tire change you can't remember. When someone asks what the motorcycle or car really costs you, you have no idea.
+
+So you try a tracking app. That should fix it, right?
+
+I did exactly that, and built my own. Then I noticed something uncomfortable: I wasn't using it either.
+
+Not because it lacked features. Because logging takes too long at the moment you least want to do it: at the pump. So I did what I always did. Snap a photo of the pump, snap a photo of the odometer, promise to enter it at home. And often forgot.
+
+That's the problem Revloguum is built around.
+
+## Tap, photo, done
+
+No form at the pump. Your photos wait in a receipt inbox. A reminder and a dashboard hint make sure they don't get forgotten. At home you only review, put in some data and confirm. The date comes from the photo, not from when you got around to it.
+
+## Everything else gives you the overview you were missing
+
+- **One place for everything.** Fuel, service, costs, recurring payments, documents, tires.
+- **Your data stays yours.** Encrypted local database, encrypted export, no account, no cloud.
+- **What it really costs.** Cost per km, including depreciation.
+- **A timeline of your vehicle.**
+- **Reminders** for service and payments, by km and by time.
+
+**Log a fill-up in 3 seconds.**
+
 ## Download
 
 The latest stable Android release is [Revloguum v1.0.0](https://github.com/DavidMooij/RevLog/releases/tag/v1.0.0). Download [Revloguum-v1.0.0.apk](https://github.com/DavidMooij/RevLog/releases/download/v1.0.0/Revloguum-v1.0.0.apk) from GitHub Releases. Android 7.0 or later is required.
@@ -71,10 +97,16 @@ The complete functional behavior and known calculation limits are documented in 
 
 The roadmap reflects current priorities and may change as implementation and testing progress.
 
-### v3.0 exploration
+### v3.0: quick capture
+
+- **One camera route, many doors:** Open fuel-receipt capture from an app icon shortcut, a Quick Settings tile, or a home screen widget through the same deep link.
+
+### v4.0 exploration
 
 - **Cloud sync between devices:** Research whether Revloguum should expand beyond its local-only model to support optional cross-device sync, and evaluate whether a useful approach can meet appropriate privacy and security standards.
 - **Connected vehicles:** Explore how Revloguum could connect to vehicles through CAN bus, OBD-II, manufacturer interfaces, or other suitable protocols, and discover which useful integrations are technically feasible, safe, and legally viable.
+- **OCR at the pump:** Explore on-device recognition that reads the odometer from a photo first and later the pump display (litres, price) to prefill the fuel form. Recognized values stay editable and are confirmed by the user.
+- **Detailed tyre analysis:** Explore a dedicated tyre model with tyre sets, position, season, tread depth, age and cost instead of deriving everything from "tyre change" service entries.
 - **Performance improvements (optional):** Consider faster image loading and reducing delays when opening the app or individual records.
 
 ## Privacy and Security
