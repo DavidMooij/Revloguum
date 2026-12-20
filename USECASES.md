@@ -58,7 +58,7 @@ Revloguum targets people who manage one or more vehicles and want to document se
 **Flow:**
 
 1. The user opens the Dashboard.
-2. They see the currently selected vehicle with name and odometer.
+2. They see the currently selected vehicle with name and odometer. Tapping the odometer card opens the manual odometer update (UC-014).
 3. They see the last refueling or a hint if none exists.
 4. They see whether services are overdue.
 5. They see the next upcoming service.
@@ -103,6 +103,37 @@ Revloguum targets people who manage one or more vehicles and want to document se
 1. The user triggers the quick-refuel action.
 2. A single-page refuel form opens for the active vehicle, with date, odometer, litres, price and notes visible together. The date defaults to today and can be changed.
 3. After saving, the Dashboard, odometer, and refuel analytics are updated.
+
+### UC-014: Update the odometer manually
+
+**Prerequisite:** An active vehicle is selected.
+
+**Flow:**
+
+1. The user taps the odometer card on the Dashboard.
+2. A bottom sheet opens with the odometer prefilled with the current reading, the date defaulted to today, and an optional note. Dragging the handle down or tapping outside cancels without saving.
+3. The user enters the reading and saves.
+4. If the value is below the current reading, a confirmation dialog warns about a possible typo or odometer swap. The entry can be saved after confirmation.
+5. A value below the vehicle's base (purchase) reading is rejected directly on the field.
+6. After saving, the Dashboard and the cost-per-km metrics of the analytics show the updated reading immediately.
+
+**Edge cases:**
+
+- The current reading is derived from all authoritative readings: the base odometer and the readings of fuel entries, service entries, and manual odometer updates. An entry below the current reading therefore never lowers the displayed reading.
+- Deleting the highest reading resets the reading to the highest remaining one after recalculation.
+- Vehicle costs do not carry an odometer reading and therefore do not influence the current reading.
+- The sheet offers "Manage all readings" to open the list of manual readings (UC-015).
+
+### UC-015: Manage manual odometer readings
+
+**Prerequisite:** At least one manual odometer reading exists.
+
+**Flow:**
+
+1. The user opens the reading list from the odometer sheet on the Dashboard.
+2. All manual readings of the vehicle are shown newest first: date descending, then odometer descending.
+3. The user long-presses an entry to edit or delete it; editing opens the same sheet as UC-014.
+4. Deleting requires confirmation and recalculates the current reading and dependent metrics.
 
 ## 4. Garage and vehicles
 
@@ -495,7 +526,7 @@ After deletion the vehicle odometer is recalculated from the manually set baseli
 - Total costs from fuel, services and payments are compared for the last six months.
 - Price per litre is shown as a time series along refuel data.
 - Calculated consumption is shown as a time series between consecutive refuels.
-- Monthly mileage derived from refuel odometers is shown as a time series.
+- Monthly mileage is derived from recorded odometer readings of refuel entries, service entries and manual odometer updates.
 - Month and date labels follow the chosen app language.
 
 ### UC-063: Enlarge a chart
@@ -518,7 +549,9 @@ After deletion the vehicle odometer is recalculated from the manually set baseli
 ### UC-065: Interpret analytics accuracy
 
 - Consumption between two refuels is only meaningful if the refuel fill levels are comparable, typically full refuels. There is currently no dedicated “full tank” flag.
-- Monthly kilometres are derived from existing refuel odometer readings. If no refuel occurred in a month, the next visible difference may span multiple months.
+- Monthly kilometres are derived from recorded odometer readings (refuel entries, service entries and manual odometer updates). If no reading exists in a month, the next visible difference may span multiple months. An odometer swap to a lower reading is skipped instead of showing a negative distance.
+- The current odometer is derived as the maximum of the base odometer and all recorded readings. Manual readings below the current one therefore do not reduce it.
+- Vehicle costs have no odometer field, so they do not contribute to odometer-derived metrics.
 - Purchase price and residual value are maintained on the vehicle profile; purchase price is not a payment category or operating cost.
 - Operating cost per kilometre includes service, fuel and recorded vehicle costs, divided by kilometres driven since the vehicle's base odometer.
 - Full cost per kilometre adds the vehicle's purchase price, subtracts its residual value and adds operating costs, divided by kilometres driven since the base odometer. It is unavailable until a residual value is set.
@@ -606,7 +639,7 @@ After deletion the vehicle odometer is recalculated from the manually set baseli
 
 1. The user opens "Export PDF".
 2. They select the vehicle for the report.
-3. They decide separately whether to include service history, fuel history and payment history.
+3. They decide separately whether to include service history, fuel history, manual odometer readings and payment history.
 4. They may include or exclude photos.
 5. They may include or exclude cost amounts.
 6. They may include or exclude notes.
@@ -638,7 +671,7 @@ Each payment-history entry is shown as a separate block, with its own photo dire
 1. The user selects "Export data".
 2. They enter a user-chosen password.
 3. Export cannot start without a password.
-4. The app prepares vehicle profile values, services, fuel entries, payments, intervals, custom types, documents and their referenced images as a backup file.
+4. The app prepares vehicle profile values, services, fuel entries, manual odometer readings, payments, intervals, custom types, documents and their referenced images as a backup file.
 5. After completion the app confirms the file is ready.
 6. The user opens the system dialog to save or share the file.
 
@@ -654,9 +687,11 @@ If a referenced vehicle, service, cost or document image cannot be read, backup 
 4. The app validates file and password.
 5. Valid contents are imported.
 6. Records with the same identifier are replaced by the backup state; other existing data remains.
-7. Vehicle lists and views are updated after successful import.
-8. Document pages are re-protected on the device during import.
-9. A completion summary reports restored record counts and any skipped images or invalid optional notes, with up to three affected locations.
+7. Backups from older app versions without manual odometer readings remain importable.
+8. After import each vehicle's current odometer is recalculated from all restored readings.
+9. Vehicle lists and views are updated after successful import.
+10. Document pages are re-protected on the device during import.
+11. A completion summary reports restored record counts and any skipped images or invalid optional notes, with up to three affected locations.
 
 **Error cases:**
 
@@ -712,7 +747,7 @@ In Settings the user can see that local data and images are stored protected, th
 
 1. The user enters the correct confirmation code.
 2. They confirm deletion.
-3. Vehicles, histories, custom types, intervals, documents and associated image files are removed.
+3. Vehicles, histories, manual odometer readings, custom types, intervals, documents and associated image files are removed.
 4. The vehicle selection is cleared.
 5. The app then shows the empty state without vehicles.
 
@@ -728,7 +763,7 @@ In Settings the user can see that local data and images are stored protected, th
 
 ### UC-131: Understand lists without data
 
-- Empty vehicle, service, fuel and payment lists show a dedicated hint instead of a blank area.
+- Empty vehicle, service, fuel, payment and manual odometer reading lists show a dedicated hint instead of a blank area.
 - An empty filtered state does not mean there is no data at all.
 - Resetting filters restores the full list.
 

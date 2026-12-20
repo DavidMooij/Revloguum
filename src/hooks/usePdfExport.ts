@@ -8,6 +8,7 @@ import { getDatabase } from '../data/db/database';
 import { SQLiteVehicleRepo } from '../data/repositories/SQLiteVehicleRepo';
 import { SQLiteServiceEntryRepo } from '../data/repositories/SQLiteServiceEntryRepo';
 import { SQLiteFuelRepo } from '../data/repositories/SQLiteFuelRepo';
+import { SQLiteKmUpdateRepo } from '../data/repositories/SQLiteKmUpdateRepo';
 import { SQLiteVehicleCostRepo } from '../data/repositories/SQLiteVehicleCostRepo';
 import { SQLitePaymentTypeRepo } from '../data/repositories/SQLitePaymentTypeRepo';
 import { SQLiteDocumentRepo } from '../data/repositories/SQLiteDocumentRepo';
@@ -21,6 +22,7 @@ export interface PdfExportOptions {
   vehicleId: string;
   includeService: boolean;
   includeFuel: boolean;
+  includeKmUpdates: boolean;
   includeCosts: boolean;
   includeImages: boolean;
   includeDocuments: boolean;
@@ -224,6 +226,33 @@ export function usePdfExport() {
                 <tr>
                   <th>${escapeHtml(t('common.date'))}</th><th>${escapeHtml(t('dashboard.odometer'))}</th><th>${escapeHtml(t('settings.pdfLiters'))}</th>
                   ${options.includeCostValues ? `<th>${escapeHtml(t('dashboard.cost'))}</th>` : ''}
+                  ${options.includeNotes ? `<th>${escapeHtml(t('settings.pdfNotes'))}</th>` : ''}
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>`;
+        }
+
+        let kmUpdatesSection = '';
+        if (options.includeKmUpdates) {
+          const kmUpdates = await new SQLiteKmUpdateRepo(db).fetchForVehicle(options.vehicleId);
+          const filtered = kmUpdates.filter((u) => inRange(u.dateTs));
+          const rows = filtered
+            .map(
+              (u) => `
+              <tr>
+                <td>${formatPdfDate(u.dateTs)}</td>
+                <td>${formatOdometer(u.odometerKm)}</td>
+                ${options.includeNotes ? `<td>${escapeHtml(u.notes ?? '')}</td>` : ''}
+              </tr>`
+            )
+            .join('');
+          kmUpdatesSection = `
+            <h2>${escapeHtml(t('settings.pdfKmUpdates'))}</h2>
+            <table>
+              <thead>
+                <tr>
+                  <th>${escapeHtml(t('common.date'))}</th><th>${escapeHtml(t('dashboard.odometer'))}</th>
                   ${options.includeNotes ? `<th>${escapeHtml(t('settings.pdfNotes'))}</th>` : ''}
                 </tr>
               </thead>
@@ -568,6 +597,7 @@ export function usePdfExport() {
 
               ${serviceSection}
               ${fuelSection}
+              ${kmUpdatesSection}
               ${costsSection}
               ${documentsSection}
             </body>

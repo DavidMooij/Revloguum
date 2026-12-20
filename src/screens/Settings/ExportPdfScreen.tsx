@@ -30,6 +30,7 @@ export default function ExportPdfScreen() {
   const [vehicleId, setVehicleId] = useState<string | null>(vehicles[0]?.id ?? null);
   const [includeService, setIncludeService] = useState(true);
   const [includeFuel, setIncludeFuel] = useState(true);
+  const [includeKmUpdates, setIncludeKmUpdates] = useState(true);
   const [includeCosts, setIncludeCosts] = useState(true);
   const [includeImages, setIncludeImages] = useState(false);
   const [includeDocuments, setIncludeDocuments] = useState(true);
@@ -38,7 +39,7 @@ export default function ExportPdfScreen() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const nothingSelected = !includeService && !includeFuel && !includeCosts && !includeDocuments;
+  const nothingSelected = !includeService && !includeFuel && !includeKmUpdates && !includeCosts && !includeDocuments;
 
   const handleGenerate = async () => {
     if (!vehicleId || nothingSelected) return;
@@ -48,6 +49,7 @@ export default function ExportPdfScreen() {
       vehicleId,
       includeService,
       includeFuel,
+      includeKmUpdates,
       includeCosts,
       includeImages,
       includeDocuments,
@@ -102,6 +104,7 @@ export default function ExportPdfScreen() {
         <View style={styles.section}>
           <OptionRow icon="tools" label={t('history.title')} value={includeService} onChange={setIncludeService} />
           <OptionRow icon="gas-pump" label={t('vehicles.fuel')} value={includeFuel} onChange={setIncludeFuel} />
+          <OptionRow icon="tachometer-alt" label={t('kmUpdate.title')} value={includeKmUpdates} onChange={setIncludeKmUpdates} />
           <OptionRow icon="receipt" label={t('payments.historyTitle')} value={includeCosts} onChange={setIncludeCosts} />
           <OptionRow icon="file-alt" label={t('documents.pdfInclude')} value={includeDocuments} onChange={setIncludeDocuments} />
         </View>

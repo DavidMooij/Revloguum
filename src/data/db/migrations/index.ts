@@ -16,6 +16,7 @@ import { migrateV13 } from './v13_cost_photos';
 import { migrateV14 } from './v14_vehicle_residual_value';
 import { migrateV15 } from './v15_vehicle_purchase_price';
 import { migrateV16 } from './v16_tank_capacity';
+import { migrateV17 } from './v17_km_updates';
 
 type Migration = (db: SQLite.SQLiteDatabase) => Promise<void>;
 
@@ -35,7 +36,8 @@ const MIGRATIONS: Migration[] = [
   migrateV13,
   migrateV14,
   migrateV15,
-  migrateV16
+  migrateV16,
+  migrateV17
 ];
 
 export async function runMigrations(db: SQLite.SQLiteDatabase): Promise<void> {

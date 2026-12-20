@@ -7,6 +7,7 @@ import { SQLiteFuelRepo } from '../data/repositories/SQLiteFuelRepo';
 import { SQLiteServiceEntryRepo } from '../data/repositories/SQLiteServiceEntryRepo';
 import { SQLiteVehicleCostRepo } from '../data/repositories/SQLiteVehicleCostRepo';
 import { SQLitePaymentTypeRepo } from '../data/repositories/SQLitePaymentTypeRepo';
+import { SQLiteKmUpdateRepo } from '../data/repositories/SQLiteKmUpdateRepo';
 import type { LineChartPoint } from '../screens/Vehicles/components/charts/LineChart';
 import type { BarChartData } from '../screens/Vehicles/components/charts/BarChart';
 import type { DonutSegment } from '../screens/Vehicles/components/charts/DonutChart';
@@ -69,8 +70,8 @@ function buildMonthlyData(
   });
 }
 
-function buildMonthlyKmData(fuelEntries: any[], monthCount: number, locale: string): LineChartPoint[] {
-  if (fuelEntries.length === 0) return [];
+function buildMonthlyKmData(readings: { dateTs: number; odometerKm: number }[], monthCount: number, locale: string): LineChartPoint[] {
+  if (readings.length === 0) return [];
 
   const now = new Date();
   const months = Array.from({ length: monthCount }, (_, i) => {
@@ -83,9 +84,9 @@ function buildMonthlyKmData(fuelEntries: any[], monthCount: number, locale: stri
   });
 
   const lastOdoPerMonth = months.map(({ start, end }) => {
-    const inMonth = fuelEntries.filter((e) => e.dateTs >= start && e.dateTs <= end);
+    const inMonth = readings.filter((e) => e.dateTs >= start && e.dateTs <= end);
     if (inMonth.length === 0) return null;
-    return Math.max(...inMonth.map((e: any) => e.odometerKm));
+    return Math.max(...inMonth.map((e) => e.odometerKm));
   });
 
   const points: LineChartPoint[] = [];
@@ -203,6 +204,7 @@ export function useVehicleStats(vehicleId: string): VehicleStatsData | null {
           fuelStats,
           otherCost,
           allFuel,
+          kmUpdates,
           costsByCategory,
           serviceTypeCosts,
           allServiceDates,
@@ -216,6 +218,7 @@ export function useVehicleStats(vehicleId: string): VehicleStatsData | null {
           fuelRepo.getStats({ vehicleId }),
           costRepo.getTotalCost(vehicleId),
           fuelRepo.fetchFiltered({ vehicleId, limit: 500 }),
+          new SQLiteKmUpdateRepo(db).fetchForVehicle(vehicleId),
           costRepo.getCostsByCategory(vehicleId),
           serviceRepo.getCostByServiceType(vehicleId),
           serviceRepo.getAllWithDates(vehicleId),
@@ -336,7 +339,7 @@ export function useVehicleStats(vehicleId: string): VehicleStatsData | null {
           return sum;
         }, 0);
 
-        const monthlyKmLineData = buildMonthlyKmData(fuelEntries, 6, i18n.language);
+        const monthlyKmLineData = buildMonthlyKmData([...fuelEntries, ...kmUpdates], 6, i18n.language);
 
         const tyreData: TyreDataPoint[] = tyreEntries.map((e, i) => ({
           dateTs: e.dateTs,

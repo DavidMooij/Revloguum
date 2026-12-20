@@ -21,6 +21,7 @@ import * as Sharing from 'expo-sharing';
 import { getDatabase } from '../data/db/database';
 import { migrateLegacyPurchaseCostsInTransaction } from '../data/db/migrations/v15_vehicle_purchase_price';
 import { formatDate, todayTs } from '../utils/date';
+import { recalculateVehicleOdometer } from '../utils/updateVehicleOdometer';
 import { decryptImage, deleteEncryptedImage, encryptImage } from '@/security/imageEncryption';
 
 export type ExportResult = { success: true; fileUri: string } | { success: false; error: string };
@@ -36,6 +37,7 @@ export interface ImportSummary {
     vehicles: number;
     serviceEntries: number;
     fuelEntries: number;
+    kmUpdates: number;
     costs: number;
     documents: number;
     serviceTypes: number;
@@ -57,6 +59,7 @@ interface BackupPayload {
   paymentTypes?: any[];
   serviceEntries: any[];
   fuelEntries: any[];
+  kmUpdates?: any[];
   vehicleCosts: any[];
   documents?: any[];
   documentPages?: any[];
@@ -99,7 +102,7 @@ function isBackupPayload(value: unknown): value is BackupPayload {
     return false;
   }
 
-  const optionalArrays = ['serviceTypes', 'paymentTypes', 'documents', 'documentPages'];
+  const optionalArrays = ['serviceTypes', 'paymentTypes', 'kmUpdates', 'documents', 'documentPages'];
   if (optionalArrays.some((key) => value[key] != null && !Array.isArray(value[key]))) return false;
   if (
     !value.vehicles.every((vehicle) => hasStringField(vehicle, 'id') && hasStringField(vehicle, 'make') && hasStringField(vehicle, 'model'))
@@ -126,6 +129,18 @@ function isBackupPayload(value: unknown): value is BackupPayload {
         hasNumberField(entry, 'date_ts', 'dateTs') &&
         hasNumberField(entry, 'odometer_km', 'odometerKm') &&
         hasNumberField(entry, 'liters')
+    )
+  ) {
+    return false;
+  }
+  if (
+    Array.isArray(value.kmUpdates) &&
+    !value.kmUpdates.every(
+      (update) =>
+        hasStringField(update, 'id') &&
+        hasStringField(update, 'vehicle_id', 'vehicleId') &&
+        hasNumberField(update, 'date_ts', 'dateTs') &&
+        hasNumberField(update, 'odometer_km', 'odometerKm')
     )
   ) {
     return false;
@@ -353,16 +368,18 @@ async function decryptPayload(env: EncryptedEnvelope, password: string): Promise
 async function readAllData(): Promise<BackupPayload> {
   const db = await getDatabase();
 
-  const [vehicles, serviceTypes, paymentTypes, serviceEntries, fuelEntries, vehicleCosts, documents, documentPages] = await Promise.all([
-    db.getAllAsync<any>('SELECT * FROM vehicles;'),
-    db.getAllAsync<any>('SELECT * FROM service_types;'),
-    db.getAllAsync<any>('SELECT * FROM payment_types;'),
-    db.getAllAsync<any>('SELECT * FROM service_entries;'),
-    db.getAllAsync<any>('SELECT * FROM fuel_entries;'),
-    db.getAllAsync<any>('SELECT * FROM vehicle_costs;'),
-    db.getAllAsync<any>('SELECT * FROM documents;'),
-    db.getAllAsync<any>('SELECT * FROM document_pages;')
-  ]);
+  const [vehicles, serviceTypes, paymentTypes, serviceEntries, fuelEntries, kmUpdates, vehicleCosts, documents, documentPages] =
+    await Promise.all([
+      db.getAllAsync<any>('SELECT * FROM vehicles;'),
+      db.getAllAsync<any>('SELECT * FROM service_types;'),
+      db.getAllAsync<any>('SELECT * FROM payment_types;'),
+      db.getAllAsync<any>('SELECT * FROM service_entries;'),
+      db.getAllAsync<any>('SELECT * FROM fuel_entries;'),
+      db.getAllAsync<any>('SELECT * FROM km_updates;'),
+      db.getAllAsync<any>('SELECT * FROM vehicle_costs;'),
+      db.getAllAsync<any>('SELECT * FROM documents;'),
+      db.getAllAsync<any>('SELECT * FROM document_pages;')
+    ]);
 
   const images: Record<string, string> = {};
 
@@ -409,13 +426,14 @@ async function readAllData(): Promise<BackupPayload> {
   }
 
   return {
-    version: 6,
+    version: 7,
     exportedAt: Date.now(),
     vehicles,
     serviceTypes,
     paymentTypes,
     serviceEntries,
     fuelEntries,
+    kmUpdates,
     vehicleCosts,
     documents,
     documentPages,
@@ -639,6 +657,23 @@ async function restoreAllData(payload: BackupPayload): Promise<ImportSummary> {
         );
       }
 
+      for (const u of payload.kmUpdates ?? []) {
+        await db.runAsync(
+          `INSERT OR REPLACE INTO km_updates
+           (id,vehicle_id,date_ts,odometer_km,notes,created_at,updated_at)
+         VALUES (?,?,?,?,?,?,?);`,
+          [
+            u.id,
+            u.vehicle_id ?? u.vehicleId,
+            u.date_ts ?? u.dateTs,
+            u.odometer_km ?? u.odometerKm,
+            normalizeNote(u.notes, recordLocation('Odometer update', String(u.id), u), issues),
+            u.created_at ?? u.createdAt ?? Date.now(),
+            u.updated_at ?? u.updatedAt ?? Date.now()
+          ]
+        );
+      }
+
       for (const c of payload.vehicleCosts ?? []) {
         const restoredIntervalType = c.interval_type ?? c.intervalType ?? null;
         const restoredKind =
@@ -712,6 +747,12 @@ async function restoreAllData(payload: BackupPayload): Promise<ImportSummary> {
         );
       }
 
+      // Derive every current odometer from its authoritative sources again, so
+      // restored data (including old backups without km updates) stays consistent.
+      for (const v of payload.vehicles ?? []) {
+        await recalculateVehicleOdometer(db, v.id);
+      }
+
       await migrateLegacyPurchaseCostsInTransaction(db);
     });
 
@@ -730,6 +771,7 @@ async function restoreAllData(payload: BackupPayload): Promise<ImportSummary> {
       vehicles: payload.vehicles.length,
       serviceEntries: payload.serviceEntries.length,
       fuelEntries: payload.fuelEntries.length,
+      kmUpdates: (payload.kmUpdates ?? []).length,
       costs: payload.vehicleCosts.length,
       documents: importedDocumentIds,
       serviceTypes: (payload.serviceTypes ?? []).filter((serviceType) => !serviceType.is_system && !serviceType.isSystem).length,
@@ -859,6 +901,7 @@ export function useExport() {
         await db.runAsync('DELETE FROM documents;');
         await db.runAsync('DELETE FROM service_entries;');
         await db.runAsync('DELETE FROM fuel_entries;');
+        await db.runAsync('DELETE FROM km_updates;');
         await db.runAsync('DELETE FROM vehicle_costs;');
         await db.runAsync('DELETE FROM vehicles;');
         await db.runAsync('DELETE FROM service_types WHERE is_system = 0;');

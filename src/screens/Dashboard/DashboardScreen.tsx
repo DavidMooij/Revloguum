@@ -31,6 +31,8 @@ import { useFeedback } from '../components/feedback/Feedbackprovider';
 import { useAppStore } from '@/store/appStore';
 import { syncNotifications } from '@/notifications/syncNotifications';
 import { recalculateVehicleOdometer } from '@/utils/updateVehicleOdometer';
+import { useKmUpdates } from '@/hooks/useKmUpdates';
+import KmUpdateModal, { type KmUpdateFormData } from '../KmUpdates/KmUpdateModal';
 import { computeServiceDueStatus, isServiceOverdue } from '@/domain/services/serviceDue';
 import { computePaymentDueSummary, type PaymentDueOccurrence } from '@/domain/services/paymentDue';
 
@@ -91,6 +93,7 @@ export default function DashboardScreen() {
   const { paymentTypes } = usePaymentTypes();
   const { vehicles, activeVehicleId, setActiveVehicleId, refresh } = useVehicles();
   const activeVehicle = vehicles.find((m) => m.id === activeVehicleId) ?? vehicles[0] ?? null;
+  const { getReferenceOdometer, addUpdate } = useKmUpdates(activeVehicle?.id ?? null);
   const [data, setData] = useState<DashboardData>({
     lastFuel: null,
     overdueItems: [],
@@ -99,6 +102,7 @@ export default function DashboardScreen() {
     nextPayment: null
   });
   const [fuelModalVisible, setFuelModalVisible] = useState(false);
+  const [kmModalVisible, setKmModalVisible] = useState(false);
   const loadSeqRef = useRef(0);
   const paymentTypeById = new Map(paymentTypes.map((pt) => [pt.id, pt]));
 
@@ -280,6 +284,23 @@ export default function DashboardScreen() {
       void syncNotifications().catch(() => {});
     },
     [activeVehicle, refresh, loadData]
+  );
+
+  const handleKmUpdateSave = useCallback(
+    async (data: KmUpdateFormData) => {
+      if (!activeVehicle) return;
+
+      await addUpdate({
+        vehicleId: activeVehicle.id,
+        dateTs: data.dateTs,
+        odometerKm: data.odometerKm,
+        notes: data.notes
+      });
+
+      const currentId = useAppStore.getState().activeVehicleId ?? useAppStore.getState().vehicles[0]?.id ?? null;
+      await loadData(currentId);
+    },
+    [activeVehicle, addUpdate, loadData]
   );
 
   if (!activeVehicle) {
@@ -465,7 +486,17 @@ export default function DashboardScreen() {
           />
         </View>
 
-        <View style={styles.odoCard}>
+        <TouchableOpacity
+          style={styles.odoCard}
+          onPress={() => {
+            haptic.light();
+            setKmModalVisible(true);
+          }}
+          activeOpacity={0.8}
+          accessible
+          accessibilityRole="button"
+          accessibilityLabel={t('kmUpdate.newTitle')}
+        >
           <View style={styles.odoIcon}>
             <Icon name="tachometer-alt" size={18} color={colors.accent} />
           </View>
@@ -475,7 +506,11 @@ export default function DashboardScreen() {
 
             <Text style={styles.odoJoke}>{getVehicleFunFact(t, activeVehicle.vehicleType, activeVehicle.currentOdometer)}</Text>
           </View>
-        </View>
+
+          <View style={styles.odoEdit}>
+            <Icon name="pen" size={13} color={colors.text2} />
+          </View>
+        </TouchableOpacity>
       </View>
 
       <TouchableOpacity
@@ -498,6 +533,22 @@ export default function DashboardScreen() {
         }}
         vehicle={activeVehicle}
         lastEntry={data.lastFuel}
+      />
+
+      <KmUpdateModal
+        visible={kmModalVisible}
+        onClose={() => setKmModalVisible(false)}
+        onSave={async (kmData) => {
+          await handleKmUpdateSave(kmData);
+          showToast({ titleKey: 'toast.kmUpdateAdded', variant: 'success' });
+        }}
+        vehicle={activeVehicle}
+        getReferenceOdometer={getReferenceOdometer}
+        onManage={() =>
+          navigation.navigate('KmUpdates', {
+            vehicleId: activeVehicle.id
+          })
+        }
       />
     </View>
   );
@@ -538,6 +589,18 @@ const styles = StyleSheet.create({
 
   odoContent: {
     flex: 1
+  },
+
+  odoEdit: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border1,
+    backgroundColor: colors.bg2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: spacing.sm
   },
 
   odoLabel: {

@@ -14,6 +14,7 @@ import ManagePaymentTypesScreen from '../../screens/Settings/ManagePaymentTypesS
 import ImageViewerScreen from '@/screens/History/ImageViewerScreen';
 import VehicleHistoryScreen from '@/screens/Vehicles/VehicleHistoryScreen';
 import VehicleFuelHistoryScreen from '@/screens/Vehicles/VehicleFuelHistoryScreen';
+import KmUpdatesScreen from '@/screens/KmUpdates/KmUpdatesScreen';
 import VehicleStatsScreen from '@/screens/Vehicles/VehicleStatsScreen';
 import VehicleScreen from '@/screens/Vehicles/VehicleScreen';
 import AddVehicleScreen from '@/screens/Vehicles/AddVehicleScreen';
@@ -99,6 +100,7 @@ export default function RootNavigator() {
       <Stack.Screen name="VehicleCosts" component={VehicleCostsScreen} />
       <Stack.Screen name="VehicleHistory" component={VehicleHistoryScreen} />
       <Stack.Screen name="VehicleFuelHistory" component={VehicleFuelHistoryScreen} />
+      <Stack.Screen name="KmUpdates" component={KmUpdatesScreen} />
       <Stack.Screen name="VehicleStats" component={VehicleStatsScreen} />
       <Stack.Screen name="ExportPdf" component={ExportPdfScreen} />
       <Stack.Screen name="NotificationSettings" component={NotificationSettingsScreen} />
