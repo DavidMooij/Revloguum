@@ -476,7 +476,7 @@ After deletion the vehicle odometer is recalculated from the manually set baseli
 1. The user opens a vehicle's analytics.
 2. They see total recorded costs and their distribution.
 3. They see average fuel per refuel entry, average consumption, average price per litre and total litres.
-4. They see operating cost per kilometre and, when a residual value is set, full cost per kilometre using the vehicle's purchase price and residual value.
+4. They see operating cost per kilometre and, when a residual value is set, full cost per kilometre using the vehicle's purchase price and residual value. Both values are unavailable until there is positive distance since the base odometer.
 5. They see the monthly estimate of recurring payments.
 6. They see the number of recorded services.
 

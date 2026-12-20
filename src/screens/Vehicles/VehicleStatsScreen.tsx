@@ -121,13 +121,15 @@ export default function VehicleStatsScreen() {
           <View style={styles.perKmCard}>
             <Text style={styles.perKmLabel}>{t('stats.operatingCostPerKm')}</Text>
             <Text style={styles.perKmValue} adjustsFontSizeToFit numberOfLines={1} minimumFontScale={0.7}>
-              {formatCost(operatingCostPerKm)}
+              {operatingCostPerKm == null ? '–' : formatCost(operatingCostPerKm)}
             </Text>
           </View>
           <View style={styles.perKmCard}>
             <Text style={styles.perKmLabel}>{t('stats.fullCostPerKm')}</Text>
-            {fullCostPerKm == null ? (
+            {moto.residualValue == null ? (
               <Text style={styles.perKmUnavailable}>{t('stats.fullCostUnavailableResidual')}</Text>
+            ) : fullCostPerKm == null ? (
+              <Text style={styles.perKmValue}>–</Text>
             ) : (
               <Text style={styles.perKmValue} adjustsFontSizeToFit numberOfLines={1} minimumFontScale={0.7}>
                 {formatCost(fullCostPerKm)}

@@ -164,7 +164,7 @@ export interface VehicleStatsData {
   otherCost: number;
   totalCost: number;
   averageFuelFillUpLiters: number;
-  operatingCostPerKm: number;
+  operatingCostPerKm: number | null;
   fullCostPerKm: number | null;
   costDonutData: DonutSegment[];
   paymentTypeCostData: DonutSegment[];
@@ -232,9 +232,11 @@ export function useVehicleStats(vehicleId: string): VehicleStatsData | null {
         const operatingCosts = serviceCost + fuelStats.totalCost + otherCost;
         const totalKm = Math.max(0, moto.currentOdometer - moto.baseOdometer);
         const averageFuelFillUpLiters = fuelStats.totalEntries > 0 ? fuelStats.totalLiters / fuelStats.totalEntries : 0;
-        const operatingCostPerKm = totalKm > 0 ? operatingCosts / totalKm : 0;
+        const operatingCostPerKm = totalKm > 0 ? operatingCosts / totalKm : null;
         const fullCostPerKm =
-          moto.residualValue == null ? null : totalKm > 0 ? ((moto.purchasePrice ?? 0) - moto.residualValue + operatingCosts) / totalKm : 0;
+          totalKm > 0 && moto.residualValue != null
+            ? ((moto.purchasePrice ?? 0) - moto.residualValue + operatingCosts) / totalKm
+            : null;
 
         const insuranceCost = costsByCategory.find((c) => c.category === 'insurance')?.total ?? 0;
         const maintenanceCost = costsByCategory.find((c) => c.category === 'maintenance')?.total ?? 0;
