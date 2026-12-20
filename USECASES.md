@@ -127,7 +127,7 @@ Revloguum targets people who manage one or more vehicles and want to document se
 3. They can pick a vehicle image from the gallery.
 4. They enter make and model.
 5. They may add manufacture year and a nickname.
-6. They enter the current odometer reading.
+6. They enter the odometer reading at purchase; this is the baseline for cost-per-kilometre statistics.
 7. They may enter the tank capacity, which is used as the full-tank reference.
 8. They may set a default price per litre.
 9. They save the vehicle.
@@ -136,11 +136,11 @@ Revloguum targets people who manage one or more vehicles and want to document se
 
 - Make must not be empty.
 - Model must not be empty.
-- Odometer must be a valid non-negative number.
+- Purchase odometer must be a valid non-negative number.
 - If provided, tank capacity must be a valid number greater than zero.
 - Invalid values prevent saving and are indicated in the form.
 
-**Outcome:** The vehicle appears in the Garage and can be used as the active vehicle.
+**Outcome:** The vehicle appears in the Garage and can be used as the active vehicle. Its current odometer is subsequently updated from fuel and service entries.
 
 ### UC-022: Select or replace vehicle image
 

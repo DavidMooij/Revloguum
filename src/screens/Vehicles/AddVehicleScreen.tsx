@@ -42,7 +42,7 @@ export default function AddVehicleScreen() {
   const [model, setModel] = useState('');
   const [year, setYear] = useState('');
   const [nickname, setNickname] = useState('');
-  const [odometer, setOdometer] = useState('');
+  const [purchaseOdometer, setPurchaseOdometer] = useState('');
   const [purchasePrice, setPurchasePrice] = useState('');
   const [residualValue, setResidualValue] = useState('');
   const [tankCapacityLiters, setTankCapacityLiters] = useState('');
@@ -51,7 +51,7 @@ export default function AddVehicleScreen() {
   const [errors, setErrors] = useState<{
     make?: string;
     model?: string;
-    odometer?: string;
+    purchaseOdometer?: string;
     purchasePrice?: string;
     residualValue?: string;
     tankCapacity?: string;
@@ -83,7 +83,7 @@ export default function AddVehicleScreen() {
       setModel(moto.model);
       setYear(moto.year ? String(moto.year) : '');
       setNickname(moto.nickname ?? '');
-      setOdometer(String(moto.currentOdometer));
+      setPurchaseOdometer(String(moto.baseOdometer));
       setPurchasePrice(moto.purchasePrice != null ? String(moto.purchasePrice) : '');
       setResidualValue(moto.residualValue != null ? String(moto.residualValue) : '');
       setTankCapacityLiters(moto.tankCapacityLiters ? String(moto.tankCapacityLiters) : '');
@@ -112,8 +112,8 @@ export default function AddVehicleScreen() {
     const errs: typeof errors = {};
     if (!make.trim()) errs.make = t('vehicles.errorMakeRequired');
     if (!model.trim()) errs.model = t('vehicles.errorModelRequired');
-    const odo = parseInt(odometer, 10);
-    if (isNaN(odo) || odo < 0) errs.odometer = t('vehicles.errorOdometerInvalid');
+    const odo = parseInt(purchaseOdometer, 10);
+    if (isNaN(odo) || odo < 0) errs.purchaseOdometer = t('vehicles.errorPurchaseOdometerInvalid');
     const purchase = purchasePrice.trim() ? Number.parseFloat(purchasePrice) : null;
     if (purchasePrice.trim() && (!Number.isFinite(purchase) || purchase! < 0)) {
       errs.purchasePrice = t('vehicles.errorPurchasePriceInvalid');
@@ -126,7 +126,7 @@ export default function AddVehicleScreen() {
     }
     setErrors(errs);
     return Object.keys(errs).length === 0;
-  }, [make, model, odometer, purchasePrice, residualValue, tankCapacityLiters, t]);
+  }, [make, model, purchaseOdometer, purchasePrice, residualValue, tankCapacityLiters, t]);
 
   const handleSave = useCallback(async () => {
     if (!validate()) {
@@ -137,20 +137,18 @@ export default function AddVehicleScreen() {
     setSaving(true);
     try {
       const parsedYear = year.trim() ? parseInt(year, 10) : null;
-      const parsedOdo = parseInt(odometer, 10);
+      const parsedPurchaseOdometer = parseInt(purchaseOdometer, 10);
       const parsedPurchasePrice = purchasePrice.trim() ? Number.parseFloat(purchasePrice) : null;
       const parsedResidualValue = residualValue.trim() ? Number.parseFloat(residualValue) : null;
       const parsedTankCapacityLiters = tankCapacityLiters.trim() ? parseFloat(tankCapacityLiters) : null;
       const parsedFuelPrice = defaultFuelPrice.trim() ? parseFloat(defaultFuelPrice) : null;
-      const baseOdometer = originalVehicle && parsedOdo === originalVehicle.currentOdometer ? originalVehicle.baseOdometer : parsedOdo;
-
       const payload = {
         make: make.trim(),
         model: model.trim(),
         year: parsedYear,
         nickname: nickname.trim() || null,
-        currentOdometer: parsedOdo,
-        baseOdometer,
+        currentOdometer: originalVehicle?.currentOdometer ?? parsedPurchaseOdometer,
+        baseOdometer: parsedPurchaseOdometer,
         purchasePrice: parsedPurchasePrice,
         residualValue: parsedResidualValue,
         photoPath: newPhotoUri ? await encryptImage(newPhotoUri) : (photoPath ?? null),
@@ -193,7 +191,7 @@ export default function AddVehicleScreen() {
     model,
     year,
     nickname,
-    odometer,
+    purchaseOdometer,
     purchasePrice,
     residualValue,
     tankCapacityLiters,
@@ -289,6 +287,13 @@ export default function AddVehicleScreen() {
             autoCapitalize="words"
             error={errors.model}
           />
+          <TextInputField
+            label={t('vehicles.nickname')}
+            value={nickname}
+            onChangeText={setNickname}
+            placeholder={t('vehicles.placeholderNickname')}
+            autoCapitalize="words"
+          />
           <View style={styles.row}>
             <TextInputField
               label={t('vehicles.year')}
@@ -299,41 +304,37 @@ export default function AddVehicleScreen() {
               containerStyle={{ flex: 1 }}
             />
             <TextInputField
-              label={t('vehicles.odometer')}
-              value={odometer}
-              onChangeText={setOdometer}
+              label={t('vehicles.purchaseOdometer')}
+              value={purchaseOdometer}
+              onChangeText={setPurchaseOdometer}
               keyboardType="numeric"
-              placeholder={t('vehicles.placeholderOdometer')}
-              error={errors.odometer}
+              placeholder={t('vehicles.placeholderPurchaseOdometer')}
+              error={errors.purchaseOdometer}
               containerStyle={{ flex: 1 }}
             />
           </View>
-          <TextInputField
-            label={t('vehicles.nickname')}
-            value={nickname}
-            onChangeText={setNickname}
-            placeholder={t('vehicles.placeholderNickname')}
-            autoCapitalize="words"
-          />
-
-          <TextInputField
-            label={t('vehicles.purchasePrice')}
-            value={purchasePrice}
-            onChangeText={setPurchasePrice}
-            keyboardType="decimal-pad"
-            placeholder={t('vehicles.placeholderPurchasePrice')}
-            suffix="CHF"
-            error={errors.purchasePrice}
-          />
-          <TextInputField
-            label={t('vehicles.residualValue')}
-            value={residualValue}
-            onChangeText={setResidualValue}
-            keyboardType="decimal-pad"
-            placeholder={t('vehicles.placeholderResidualValue')}
-            suffix="CHF"
-            error={errors.residualValue}
-          />
+          <View style={styles.row}>
+            <TextInputField
+              label={t('vehicles.purchasePrice')}
+              value={purchasePrice}
+              onChangeText={setPurchasePrice}
+              keyboardType="decimal-pad"
+              placeholder={t('vehicles.placeholderPurchasePrice')}
+              suffix="CHF"
+              error={errors.purchasePrice}
+              containerStyle={{ flex: 1 }}
+            />
+            <TextInputField
+              label={t('vehicles.residualValue')}
+              value={residualValue}
+              onChangeText={setResidualValue}
+              keyboardType="decimal-pad"
+              placeholder={t('vehicles.placeholderResidualValue')}
+              suffix="CHF"
+              error={errors.residualValue}
+              containerStyle={{ flex: 1 }}
+            />
+          </View>
           <View style={styles.sectionHeader}>
             <Icon name="gas-pump" size={13} color={colors.accent} />
             <Text style={styles.sectionTitle}>{t('vehicles.tankSettings')}</Text>
