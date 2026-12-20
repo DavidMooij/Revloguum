@@ -75,7 +75,6 @@ export default function QuickFuelModal({ visible, onClose, onSave, vehicle, last
   const [submitted, setSubmitted] = useState(false);
   const [odometerTimelineError, setOdometerTimelineError] = useState<string | null>(null);
 
-  const defaultLiters = vehicle.defaultTankLiters;
   const defaultPrice = vehicle.defaultFuelPrice ?? (lastEntry && lastEntry.liters > 0 ? lastEntry.cost / lastEntry.liters : 2.05);
   const kmSinceLast = lastEntry ? vehicle.currentOdometer - lastEntry.odometerKm : 0;
 
@@ -117,17 +116,16 @@ export default function QuickFuelModal({ visible, onClose, onSave, vehicle, last
       } else {
         setDateTs(Date.now());
         setOdometer('');
-        setLitersInput(defaultLiters?.toFixed(2) ?? '');
-        const initialPrice = Math.round(defaultPrice * 100) / 100;
-        setPricePerLiterInput(initialPrice.toFixed(2));
-        setPriceSource(defaultLiters === null ? 'perLiter' : 'total');
-        setTotalInput(defaultLiters === null ? '' : (Math.round(defaultLiters * initialPrice * 100) / 100).toFixed(2));
+        setLitersInput('');
+        setPricePerLiterInput('');
+        setPriceSource('perLiter');
+        setTotalInput('');
         setNotes(null);
       }
       setSaving(false);
       setSubmitted(false);
     }
-  }, [visible, editEntry, defaultLiters, defaultPrice]);
+  }, [visible, editEntry, defaultPrice]);
 
   const liters = parseAmount(litersInput);
   const pricePerLiter = parseAmount(pricePerLiterInput);
@@ -200,7 +198,10 @@ export default function QuickFuelModal({ visible, onClose, onSave, vehicle, last
     }
   }, [canSave, validateOdometerTimeline, vehicle.id, dateTs, enteredOdometer, editEntry, t, liters, totalCost, notes, onSave, onClose]);
 
-  const fillPct = defaultLiters !== null && defaultLiters > 0 ? Math.min(100, Math.round((liters / defaultLiters) * 100)) : 0;
+  const fillPct =
+    vehicle.tankCapacityLiters !== null && vehicle.tankCapacityLiters > 0
+      ? Math.min(100, Math.round((liters / vehicle.tankCapacityLiters) * 100))
+      : 0;
   const vehicleName = vehicle.nickname ?? `${vehicle.make} ${vehicle.model}`;
 
   return (

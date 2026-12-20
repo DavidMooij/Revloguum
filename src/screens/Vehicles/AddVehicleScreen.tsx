@@ -45,7 +45,7 @@ export default function AddVehicleScreen() {
   const [odometer, setOdometer] = useState('');
   const [purchasePrice, setPurchasePrice] = useState('');
   const [residualValue, setResidualValue] = useState('');
-  const [defaultTankLiters, setDefaultTankLiters] = useState('');
+  const [tankCapacityLiters, setTankCapacityLiters] = useState('');
   const [defaultFuelPrice, setDefaultFuelPrice] = useState('');
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<{
@@ -54,7 +54,7 @@ export default function AddVehicleScreen() {
     odometer?: string;
     purchasePrice?: string;
     residualValue?: string;
-    tankLiters?: string;
+    tankCapacity?: string;
   }>({});
   const [photoPath, setPhotoPath] = useState<string | null>(null);
   const [newPhotoUri, setNewPhotoUri] = useState<string | null>(null);
@@ -86,7 +86,7 @@ export default function AddVehicleScreen() {
       setOdometer(String(moto.currentOdometer));
       setPurchasePrice(moto.purchasePrice != null ? String(moto.purchasePrice) : '');
       setResidualValue(moto.residualValue != null ? String(moto.residualValue) : '');
-      setDefaultTankLiters(moto.defaultTankLiters ? String(moto.defaultTankLiters) : '');
+      setTankCapacityLiters(moto.tankCapacityLiters ? String(moto.tankCapacityLiters) : '');
       setDefaultFuelPrice(moto.defaultFuelPrice ? String(moto.defaultFuelPrice) : '');
       setPhotoPath(moto.photoPath ?? null);
       setVehicleType(moto.vehicleType ?? 'motorcycle');
@@ -120,11 +120,11 @@ export default function AddVehicleScreen() {
     }
     const residual = residualValue.trim() ? Number.parseFloat(residualValue) : null;
     if (residualValue.trim() && (!Number.isFinite(residual) || residual! < 0)) errs.residualValue = t('vehicles.errorResidualValueInvalid');
-    const tank = defaultTankLiters.trim() ? parseFloat(defaultTankLiters) : NaN;
-    if (isNaN(tank) || tank <= 0) errs.tankLiters = t('vehicles.errorTankRequired');
+    const capacity = tankCapacityLiters.trim() ? parseFloat(tankCapacityLiters) : NaN;
+    if (isNaN(capacity) || capacity <= 0) errs.tankCapacity = t('vehicles.errorTankCapacityRequired');
     setErrors(errs);
     return Object.keys(errs).length === 0;
-  }, [make, model, odometer, purchasePrice, residualValue, defaultTankLiters, t]);
+  }, [make, model, odometer, purchasePrice, residualValue, tankCapacityLiters, t]);
 
   const handleSave = useCallback(async () => {
     if (!validate()) {
@@ -138,7 +138,7 @@ export default function AddVehicleScreen() {
       const parsedOdo = parseInt(odometer, 10);
       const parsedPurchasePrice = purchasePrice.trim() ? Number.parseFloat(purchasePrice) : null;
       const parsedResidualValue = residualValue.trim() ? Number.parseFloat(residualValue) : null;
-      const parsedTankLiters = defaultTankLiters.trim() ? parseFloat(defaultTankLiters) : null;
+      const parsedTankCapacityLiters = tankCapacityLiters.trim() ? parseFloat(tankCapacityLiters) : null;
       const parsedFuelPrice = defaultFuelPrice.trim() ? parseFloat(defaultFuelPrice) : null;
       const baseOdometer = originalVehicle && parsedOdo === originalVehicle.currentOdometer ? originalVehicle.baseOdometer : parsedOdo;
 
@@ -152,7 +152,7 @@ export default function AddVehicleScreen() {
         purchasePrice: parsedPurchasePrice,
         residualValue: parsedResidualValue,
         photoPath: newPhotoUri ? await encryptImage(newPhotoUri) : (photoPath ?? null),
-        defaultTankLiters: parsedTankLiters,
+        tankCapacityLiters: parsedTankCapacityLiters,
         defaultFuelPrice: parsedFuelPrice,
         serviceIntervals: originalVehicle?.serviceIntervals ?? [],
         vehicleType
@@ -194,7 +194,7 @@ export default function AddVehicleScreen() {
     odometer,
     purchasePrice,
     residualValue,
-    defaultTankLiters,
+    tankCapacityLiters,
     defaultFuelPrice,
     vehicleType,
     isEditing,
@@ -339,14 +339,14 @@ export default function AddVehicleScreen() {
           <Text style={styles.sectionHint}>{t('vehicles.tankSettingsHint')}</Text>
           <View style={styles.row}>
             <TextInputField
-              label={t('vehicles.defaultTankSize') + ' *'}
-              value={defaultTankLiters}
-              onChangeText={setDefaultTankLiters}
+              label={t('vehicles.tankCapacity') + ' *'}
+              value={tankCapacityLiters}
+              onChangeText={setTankCapacityLiters}
               keyboardType="decimal-pad"
-              placeholder={t('vehicles.placeholderTankSize')}
+              placeholder={t('vehicles.placeholderTankCapacity')}
               suffix="L"
               containerStyle={{ flex: 1 }}
-              error={errors.tankLiters}
+              error={errors.tankCapacity}
             />
             <TextInputField
               label={t('vehicles.defaultPrice')}

@@ -552,7 +552,7 @@ async function restoreAllData(payload: BackupPayload): Promise<ImportSummary> {
         await db.runAsync(
           `INSERT OR REPLACE INTO vehicles
           (id,make,model,year,nickname,current_odometer,base_odometer,purchase_price,residual_value,photo_path,
-          default_tank_liters,default_fuel_price,service_intervals,
+          tank_capacity_liters,default_fuel_price,service_intervals,
             vehicle_type,created_at,updated_at)
           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?);`,
           [
@@ -566,7 +566,7 @@ async function restoreAllData(payload: BackupPayload): Promise<ImportSummary> {
             v.purchase_price ?? v.purchasePrice ?? null,
             v.residual_value ?? v.residualValue ?? null,
             restoredPhotoPath,
-            v.default_tank_liters ?? v.defaultTankLiters ?? null,
+            v.tank_capacity_liters ?? v.tankCapacityLiters ?? null,
             v.default_fuel_price ?? v.defaultFuelPrice ?? null,
             v.service_intervals ?? (v.serviceIntervals ? JSON.stringify(v.serviceIntervals) : null),
             v.vehicle_type ?? v.vehicleType ?? 'motorcycle',

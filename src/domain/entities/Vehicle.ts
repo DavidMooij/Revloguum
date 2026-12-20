@@ -18,7 +18,7 @@ export interface Vehicle {
   residualValue: number | null;
   vehicleType: VehicleType;
   photoPath: string | null;
-  defaultTankLiters: number | null;
+  tankCapacityLiters: number | null;
   defaultFuelPrice: number | null;
   serviceIntervals: ServiceInterval[];
   createdAt: number;

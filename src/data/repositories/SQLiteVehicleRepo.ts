@@ -14,7 +14,7 @@ interface VehicleRow {
   purchase_price: number | null;
   residual_value: number | null;
   photo_path: string | null;
-  default_tank_liters: number | null;
+  tank_capacity_liters: number | null;
   default_fuel_price: number | null;
   service_intervals: string | null;
   vehicle_type: string | null;
@@ -34,7 +34,7 @@ function rowToEntity(row: VehicleRow): Vehicle {
     purchasePrice: row.purchase_price ?? null,
     residualValue: row.residual_value ?? null,
     photoPath: row.photo_path,
-    defaultTankLiters: row.default_tank_liters ?? null,
+    tankCapacityLiters: row.tank_capacity_liters ?? null,
     defaultFuelPrice: row.default_fuel_price ?? null,
     serviceIntervals: row.service_intervals ? JSON.parse(row.service_intervals) : [],
     vehicleType: (row.vehicle_type as VehicleType) ?? 'motorcycle',
@@ -62,7 +62,7 @@ export class SQLiteVehicleRepo implements IVehicleRepo {
     await this.db.runAsync(
       `INSERT INTO vehicles
         (id, make, model, year, nickname, current_odometer, base_odometer, purchase_price, residual_value, photo_path,
-          default_tank_liters, default_fuel_price, service_intervals,
+          tank_capacity_liters, default_fuel_price, service_intervals,
           vehicle_type, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
       [
@@ -76,7 +76,7 @@ export class SQLiteVehicleRepo implements IVehicleRepo {
         input.purchasePrice ?? null,
         input.residualValue ?? null,
         input.photoPath ?? null,
-        input.defaultTankLiters ?? null,
+        input.tankCapacityLiters ?? null,
         input.defaultFuelPrice ?? null,
         input.serviceIntervals?.length ? JSON.stringify(input.serviceIntervals) : null,
         input.vehicleType ?? 'motorcycle',
@@ -100,7 +100,7 @@ export class SQLiteVehicleRepo implements IVehicleRepo {
     if (input.purchasePrice !== undefined) (sets.push('purchase_price = ?'), values.push(input.purchasePrice ?? null));
     if (input.residualValue !== undefined) (sets.push('residual_value = ?'), values.push(input.residualValue ?? null));
     if (input.photoPath !== undefined) (sets.push('photo_path = ?'), values.push(input.photoPath ?? null));
-    if (input.defaultTankLiters !== undefined) (sets.push('default_tank_liters = ?'), values.push(input.defaultTankLiters ?? null));
+    if (input.tankCapacityLiters !== undefined) (sets.push('tank_capacity_liters = ?'), values.push(input.tankCapacityLiters ?? null));
     if (input.defaultFuelPrice !== undefined) (sets.push('default_fuel_price = ?'), values.push(input.defaultFuelPrice ?? null));
     if (input.serviceIntervals !== undefined)
       (sets.push('service_intervals = ?'), values.push(input.serviceIntervals?.length ? JSON.stringify(input.serviceIntervals) : null));

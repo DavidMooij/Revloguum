@@ -128,7 +128,7 @@ Revloguum targets people who manage one or more vehicles and want to document se
 4. They enter make and model.
 5. They may add manufacture year and a nickname.
 6. They enter the current odometer reading.
-7. They enter the default tank capacity.
+7. They enter the tank capacity, which is used as the full-tank reference.
 8. They may set a default price per litre.
 9. They save the vehicle.
 
@@ -137,7 +137,7 @@ Revloguum targets people who manage one or more vehicles and want to document se
 - Make must not be empty.
 - Model must not be empty.
 - Odometer must be a valid non-negative number.
-- Default tank capacity must be a valid number greater than zero.
+- Tank capacity must be a valid number greater than zero.
 - Invalid values prevent saving and are indicated in the form.
 
 **Outcome:** The vehicle appears in the Garage and can be used as the active vehicle.
@@ -362,7 +362,7 @@ After deletion the vehicle odometer is recalculated from the manually set baseli
 2. The user enters the odometer value in kilometres.
 3. The last refuel odometer is shown as orientation if available.
 4. Historical odometer values are allowed when they fit between the nearest dated service and fuel readings. Same-day entries and equal readings are allowed.
-5. The vehicle's default tank capacity is prefilled; litres can be entered to two decimal places. A fill-level indicator relates the amount to the stored default tank capacity.
+5. The user enters the refuelled litres to two decimal places. The vehicle's tank capacity is separate from the amount entered and is used as the full-tank reference.
 6. Price per litre and total amount are shown as editable fields. Changing either value updates the other; changing litres recalculates the value that was not edited most recently.
 7. The user may add an optional note, e.g. station, fuel type or trip context.
 8. They can cancel or save directly from the form.
