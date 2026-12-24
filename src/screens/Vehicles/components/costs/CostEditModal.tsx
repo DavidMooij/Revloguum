@@ -185,6 +185,9 @@ export default function CostEditModal({
                     onPress={() => setPaymentIntervalId(null)}
                   >
                     <Text style={[styles.linkChipText, paymentIntervalId === null && styles.linkChipTextActive]}>{t('costs.once')}</Text>
+                    <Text style={[styles.linkChipSub, paymentIntervalId === null && styles.linkChipSubActive]}>
+                      {t('costs.onceHint')}
+                    </Text>
                   </TouchableOpacity>
 
                   {paymentIntervals.map((interval) => {
@@ -328,29 +331,31 @@ const styles = StyleSheet.create({
   linkChip: {
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    borderRadius: radius.sm,
+    borderRadius: radius.lg,
     backgroundColor: colors.bg3,
     borderWidth: 1,
     borderColor: colors.border1,
-    alignItems: 'flex-start'
+    alignItems: 'flex-start',
+    justifyContent: 'center',
+    minHeight: 52
   },
   linkChipActive: {
-    backgroundColor: colors.accentMuted,
-    borderColor: colors.accent
+    backgroundColor: colors.accent,
+    borderColor: colors.accentDark
   },
   linkChipText: {
     fontSize: typeScale.bodySmall,
     fontWeight: '600',
     color: colors.text1
   },
-  linkChipTextActive: { color: colors.accentText },
+  linkChipTextActive: { color: colors.white },
   linkChipSub: {
     marginTop: 2,
     fontSize: typeScale.overline,
     color: colors.text2
   },
   linkChipSubActive: {
-    color: colors.accentText
+    color: colors.white
   },
   formRow: { flexDirection: 'row', gap: spacing.md, marginBottom: spacing.xs },
   formCol: { flex: 1 },

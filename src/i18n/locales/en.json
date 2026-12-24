@@ -558,6 +558,7 @@
     "notesLabel": "NOTES",
     "photos": "Photos",
     "once": "Once",
+    "onceHint": "No interval",
     "monthly": "Monthly",
     "yearly": "Yearly",
     "monthlyShort": "mo.",

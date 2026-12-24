@@ -554,6 +554,7 @@
     "notesLabel": "NOTIZEN",
     "photos": "Fotos",
     "once": "Einmalig",
+    "onceHint": "Kein Intervall",
     "monthly": "Monatlich",
     "yearly": "Jährlich",
     "monthlyShort": "mtl.",
