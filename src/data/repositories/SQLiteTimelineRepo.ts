@@ -20,6 +20,11 @@ function toTimelineType(value: string): TimelineItemType {
   return value === 'fuel' || value === 'service' || value === 'cost' ? value : 'km';
 }
 
+/** Date text for the timeline search in common local and ISO notations. */
+function searchDate(expression: string): string {
+  return `strftime('%d.%m.%Y', ${expression} / 1000, 'unixepoch', 'localtime') || ' ' || strftime('%Y-%m-%d', ${expression} / 1000, 'unixepoch', 'localtime')`;
+}
+
 function rowToItem(row: TimelineRow): TimelineItem {
   const type = toTimelineType(row.type);
   return {
@@ -44,7 +49,11 @@ function rowToItem(row: TimelineRow): TimelineItem {
  * and manual km updates. No own table, no duplicated data.
  */
 export class SQLiteTimelineRepo {
-  constructor(private db: SQLite.SQLiteDatabase) {}
+  private db: SQLite.SQLiteDatabase;
+
+  constructor(db: SQLite.SQLiteDatabase) {
+    this.db = db;
+  }
 
   /** Number of merged timeline entries for a vehicle. */
   async countForVehicle(vehicleId: string): Promise<number> {
@@ -85,8 +94,15 @@ export class SQLiteTimelineRepo {
     }
 
     if (filter.searchText?.trim()) {
-      conditions.push('search_text LIKE ?');
-      params.push(`%${filter.searchText.trim()}%`);
+      const search = filter.searchText.trim();
+      const compact = search.replace(/['’\s]/g, '');
+      if (compact !== search) {
+        conditions.push('(search_text LIKE ? OR search_text LIKE ?)');
+        params.push(`%${search}%`, `%${compact}%`);
+      } else {
+        conditions.push('search_text LIKE ?');
+        params.push(`%${search}%`);
+      }
     }
 
     if (filter.cursor) {
@@ -116,7 +132,7 @@ export class SQLiteTimelineRepo {
            NULL AS service_type_translation_key,
            NULL AS service_type_icon,
            NULL AS group_id,
-           COALESCE(notes, '') || ' ' || CAST(liters AS TEXT) || ' ' || CAST(cost AS TEXT) AS search_text
+           COALESCE(notes, '') || ' ' || CAST(liters AS TEXT) || ' ' || CAST(cost AS TEXT) || ' ' || CAST(odometer_km AS TEXT) || ' ' || ${searchDate('date_ts')} AS search_text
          FROM fuel_entries
          WHERE vehicle_id = ?
 
@@ -135,7 +151,7 @@ export class SQLiteTimelineRepo {
            GROUP_CONCAT(COALESCE(st.translation_key, ''), char(31)),
            'layer-group',
            e.group_id,
-           GROUP_CONCAT(st.name || ' ' || COALESCE(e.notes, '') || ' ' || CAST(COALESCE(e.cost, 0) AS TEXT), ' ')
+           GROUP_CONCAT(st.name || ' ' || COALESCE(e.notes, '') || ' ' || CAST(COALESCE(e.cost, 0) AS TEXT), ' ') || ' ' || CAST(MAX(e.odometer_km) AS TEXT) || ' ' || ${searchDate('MAX(e.date_ts)')}
          FROM service_entries e
          JOIN service_types st ON st.id = e.service_type_id
          WHERE e.vehicle_id = ? AND e.group_id IS NOT NULL
@@ -156,7 +172,7 @@ export class SQLiteTimelineRepo {
            st.translation_key,
            st.icon,
            NULL,
-           st.name || ' ' || COALESCE(e.notes, '') || ' ' || CAST(COALESCE(e.cost, 0) AS TEXT)
+           st.name || ' ' || COALESCE(e.notes, '') || ' ' || CAST(COALESCE(e.cost, 0) AS TEXT) || ' ' || CAST(e.odometer_km AS TEXT) || ' ' || ${searchDate('e.date_ts')}
          FROM service_entries e
          JOIN service_types st ON st.id = e.service_type_id
          WHERE e.vehicle_id = ? AND e.group_id IS NULL
@@ -176,7 +192,7 @@ export class SQLiteTimelineRepo {
            NULL,
            NULL,
            NULL,
-           category || ' ' || COALESCE(notes, '') || ' ' || CAST(amount AS TEXT)
+           category || ' ' || COALESCE(notes, '') || ' ' || CAST(amount AS TEXT) || ' ' || ${searchDate('date_ts')}
          FROM vehicle_costs
          WHERE vehicle_id = ? AND COALESCE(kind, 'history') = 'history'
 
@@ -195,7 +211,7 @@ export class SQLiteTimelineRepo {
            NULL,
            NULL,
            NULL,
-           COALESCE(notes, '')
+           COALESCE(notes, '') || ' ' || CAST(odometer_km AS TEXT) || ' ' || ${searchDate('date_ts')}
          FROM km_updates
          WHERE vehicle_id = ?
        )
