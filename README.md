@@ -26,7 +26,7 @@ No form at the pump. Your photos wait in a receipt inbox. A reminder and a dashb
 - **A timeline of your vehicle.**
 - **Reminders** for service and payments, by km and by time.
 
-**Log a fill-up in 3 seconds.**
+**Log a fill-up in 5 seconds.**
 
 ## Download
 
@@ -87,7 +87,7 @@ Screenshots show the English interface. Revloguum also includes a complete Germa
 - Store multi-page vehicle documents and attach service or cost photos from camera or gallery
 - Review cost, fuel, mileage, service, and tyre statistics
 - Generate configurable vehicle reports as PDF
-- Export and restore password-protected backups
+- Export and restore password-protected backups, including automatic backups to a chosen folder on Android
 - Switch between English and German
 - Use the optional Clear View readability mode
 
@@ -111,11 +111,11 @@ The roadmap reflects current priorities and may change as implementation and tes
 
 ## Privacy and Security
 
-Core vehicle data is stored on the device. Revloguum has no account system and the application code does not send personal vehicle data to a Revloguum backend or analytics service.
+Core vehicle data is stored on the device. Revloguum has no account system and the application code is not intended to send personal vehicle data to a Revloguum backend or analytics service.
 
-- The project configures SQLite to use SQLCipher.
+- The project is configured to use SQLCipher for SQLite.
 - The source code attempts to encrypt managed persistent photos and document pages.
-- The backup implementation is designed to use password-based authenticated encryption.
+- The backup implementation is intended to use password-based authenticated encryption.
 - PDF reports are not encrypted and may contain sensitive information.
 - Sharing a PDF or backup sends it to a destination chosen through the operating system.
 
@@ -141,7 +141,7 @@ Revloguum is developed primarily for Android and the current application flows h
 
 ### Prerequisites
 
-- Node.js and npm supported by the installed Expo SDK
+- Node.js 22 or newer (required by the automated tests) and npm supported by the installed Expo SDK
 - Android Studio and an Android SDK for Android development
 - macOS with Xcode for iOS development
 - A simulator/emulator or physical development device
@@ -162,11 +162,12 @@ Fork maintainers should replace the Expo owner/project ID, Android package name,
 ### Validation
 
 ```bash
+npm test
 ./node_modules/.bin/tsc --noEmit --pretty false
 git diff --check
 ```
 
-There is currently no automated test suite. Security-sensitive and user-facing changes require focused manual testing on the affected mobile platforms; the checklist is in [CONTRIBUTING.md](CONTRIBUTING.md).
+The automated tests currently cover backup streaming, backup record/table handling, auto-backup helpers, and legacy purchase-cost import migration. Other security-sensitive and user-facing changes still require focused manual testing on the affected mobile platforms; the checklist is in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Documentation
 

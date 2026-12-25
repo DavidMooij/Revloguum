@@ -1,12 +1,12 @@
 # Revloguum: Functional Use Cases
 
-This document describes, from a user perspective, what can be done in Revloguum. It outlines workflows, variants, prerequisites, input validations, and outcomes, but does not describe technical implementation.
+This document describes, from a user perspective, what Revloguum is intended to do. It outlines workflows, variants, prerequisites, input validations, and outcomes, but does not describe technical implementation or guarantee that every flow behaves exactly this way on every device or build.
 
 ## Disclaimer
 
 **This software is provided "as is", without warranty of any kind. Use it at your own risk.**
 
-Revloguum makes no warranty regarding the accuracy, completeness, or timeliness of reminders, calculations, reports, saved entries, or documentation. Markdown files in this repository may be incomplete, outdated, or incorrect. They describe intended or observed behavior but are not a binding guarantee that the software will behave exactly as documented. The app and its documentation do not replace professional technical, legal, insurance, tax, or financial advice. To the extent permitted by law, authors and contributors are not liable for damages, data loss, missed maintenance, missed payments, or other consequences arising from use of the software or its documentation. Full warranty and liability terms are available in the [MIT License](LICENSE).
+Revloguum makes no warranty regarding the accuracy, completeness, or timeliness of reminders, calculations, reports, saved entries, or documentation. Markdown files in this repository may be incomplete, outdated, or incorrect. They describe intended or observed behavior but are not a binding guarantee that the software will behave exactly as documented. The app and its documentation do not replace professional technical, legal, insurance, tax, or financial advice. To the maximum extent permitted by applicable law, authors and contributors are not liable for damages, data loss, missed maintenance, missed payments, or other consequences arising from use of the software or its documentation. Full warranty and liability terms are available in the [MIT License](LICENSE).
 
 ## 1. Fundamentals
 
@@ -64,7 +64,7 @@ Revloguum targets people who manage one or more vehicles and want to document se
 5. They see the next upcoming service with both remaining values.
 6. They see whether payments are overdue.
 7. They see the next upcoming recurring payment.
-8. They see a short vehicle note relevant to the odometer. If the last odometer reading is older than 30 days, the odometer card shows the date of that reading instead.
+8. They see a short vehicle note relevant to the odometer. If the latest odometer-bearing entry (or the vehicle creation date when none exists) is older than 30 days, the odometer card shows that date instead.
 9. A compact cost line shows the booked costs of the current month and opens the cost overview.
 10. They can open any tile to go to the matching history.
 
@@ -73,8 +73,8 @@ Revloguum targets people who manage one or more vehicles and want to document se
 - If no service intervals are configured, no artificial due date is displayed.
 - If there are no recurring payments, an appropriate empty hint is shown.
 - Overdue items are clearly distinguished from non-critical states.
-- If nothing is due, a calm "All good" hint replaces the due tiles.
-- Missing values are shown as "–"; no broken figures such as a price per litre without litres are displayed.
+- If nothing is due, a calm "All good" hint is intended to replace the due tiles.
+- Missing values are shown as "–"; the screen is intended not to show broken figures such as a price per litre without litres.
 
 ### UC-011: Switch active vehicle
 
@@ -118,12 +118,12 @@ Revloguum targets people who manage one or more vehicles and want to document se
 2. A bottom sheet opens with the odometer prefilled with the current reading, the date defaulted to today, and an optional note. Dragging the handle down or tapping outside cancels without saving.
 3. The user enters the reading and saves.
 4. If the value is below the current reading, a confirmation dialog warns about a possible typo or odometer swap. The entry can be saved after confirmation.
-5. A value below the vehicle's base (purchase) reading is rejected directly on the field.
-6. After saving, the Dashboard and the cost-per-km metrics of the analytics show the updated reading immediately.
+5. A value below the vehicle's base (purchase) reading is intended to be blocked with an error directly on the field.
+6. After saving, the Dashboard and the cost-per-km metrics of the analytics are intended to reflect the updated reading.
 
 **Edge cases:**
 
-- The current reading is derived from all authoritative readings: the base odometer and the readings of fuel entries, service entries, and manual odometer updates. An entry below the current reading therefore never lowers the displayed reading.
+- The current reading is derived from all authoritative readings: the base odometer and the readings of fuel entries, service entries, and manual odometer updates. An entry below the current reading is therefore not intended to lower the displayed reading.
 - Deleting the highest reading resets the reading to the highest remaining one after recalculation.
 - Vehicle costs do not carry an odometer reading and therefore do not influence the current reading.
 - The sheet offers "Manage all readings" to open the list of manual readings (UC-015).
@@ -135,7 +135,7 @@ Revloguum targets people who manage one or more vehicles and want to document se
 **Flow:**
 
 1. The user opens the reading list from the odometer sheet on the Dashboard.
-2. All manual readings of the vehicle are shown newest first: date descending, then odometer descending.
+2. All manual readings of the vehicle are shown newest first: date descending, then odometer descending, then creation time descending.
 3. The user long-presses an entry to edit or delete it; editing opens the same sheet as UC-014.
 4. Deleting requires confirmation and recalculates the current reading and dependent metrics.
 
@@ -146,10 +146,10 @@ Revloguum targets people who manage one or more vehicles and want to document se
 **Flow:**
 
 1. The user opens the timeline from the garage vehicle card or the vehicle detail page.
-2. All fuel entries, service entries, booked costs and manual odometer readings of the vehicle are merged into one chronological list, newest first; equal dates are ordered by odometer descending. Services recorded in one workshop visit are shown as a single entry with their total cost.
+2. All fuel entries, service entries, booked costs and manual odometer readings of the vehicle are merged into one chronological list, newest first; equal dates are ordered by odometer descending. Services recorded in one workshop visit are intended to be shown as a single entry with their total cost.
 3. Each entry shows the date, the km reading (or "km –"), a type icon and a short info. Entries without a km reading use a hollow marker, implausible km jumps are marked in red.
 4. Month separators and distance labels between km entries structure the list.
-5. The user searches by title and notes, or opens the filter sheet to choose types, hide entries without km, or limit the date range. Active filters are shown as chips.
+5. The user searches by title, notes or amounts, or opens the filter sheet to choose types, hide entries without km, or limit the date range. Active filters are shown as chips.
 6. Scrolling loads further entries. Tapping an entry opens it for editing: services in the detail screen, fuel, costs and odometer readings in their edit sheet directly above the timeline. Long-pressing offers edit and delete.
 7. After editing or deleting, the timeline refreshes; closing a sheet returns to the timeline.
 
@@ -157,6 +157,7 @@ Revloguum targets people who manage one or more vehicles and want to document se
 
 - With no entries, an empty state and a filter reset are offered.
 - The search and filter bar hides while scrolling down and reappears when scrolling up.
+- Deleting a grouped service removes the whole group, matching the service detail screen.
 
 ### UC-017: Capture and complete open fuel receipts
 
@@ -167,22 +168,22 @@ Revloguum targets people who manage one or more vehicles and want to document se
 1. The default tap action opens the camera immediately. The last active vehicle is preselected and can be changed before saving.
 2. After each photo, a preview offers Retake, Another photo, and Done. A receipt contains one to five photos; Another photo disappears on the fifth photo.
 3. Done creates an open receipt without requiring a fuel form and confirms it with a short toast. Cancelling with photos asks for discard confirmation; cancelling without a photo creates nothing.
-4. If camera permission is denied after a Dashboard action, the normal quick-fuel form opens with a short explanation. The optional cold-start camera instead returns silently to the Dashboard.
+4. If camera permission is denied after a Dashboard action, the normal quick-fuel form is intended to open with a short explanation. The optional cold-start camera instead returns silently to the Dashboard.
 5. Fuel settings can enable the camera only for a cold app start, configure tap/hold actions, reminders, and a retention period of 1, 7, 30, or 90 days, or no automatic deletion. Defaults are tap for camera, hold for form, cold-start camera off, reminders on after three hours, and 90-day retention.
 
 **Completion flow:**
 
-1. The Dashboard shows a count only for open receipts belonging to the selected vehicle and notes an approaching expiry. One receipt opens directly; several open the oldest-first overview. The same overview is linked at the bottom of vehicle management.
+1. The Dashboard shows a count only for open receipts belonging to the selected vehicle and notes an approaching expiry. One receipt opens directly; several open the oldest-first overview. The same overview is linked from vehicle management.
 2. Receipt rows show a thumbnail, capture date/time, vehicle, and expiry. Swiping offers confirmed discard.
 3. Opening a receipt shows its photos above the normal quick-fuel form. Photos can be enlarged. Capture date is prefilled, the vehicle can be changed, and the normal odometer timeline validation applies.
-4. Saving creates a regular fuel entry and then removes the open receipt, its photos, and its scheduled reminder. Discarding requires confirmation and removes the same data. Merely closing leaves the receipt unchanged.
-5. Receipts and photos are removed when their retention period expires at app launch or when another receipt is created. Startup also removes orphaned files and receipts with missing files.
+4. Saving is intended to create a regular fuel entry and then remove the open receipt, its photos, and its scheduled reminder. Discarding requires confirmation and removes the same data. Merely closing leaves the receipt unchanged.
+5. Receipts and photos are intended to be removed when their retention period expires at app launch or when another receipt is created. Startup cleanup is also intended to remove orphaned files and receipts with missing files.
 
 **Reminders and exports:**
 
-- Open receipts produce one combined local notification, not one visible notification per receipt. The first reminder follows the configured delay or daily time; an ignored first reminder has at most one follow-up on the next day. Times from 22:00 through 08:00 move to 08:00.
-- Receipt reminders do not request notification permission themselves and are skipped silently if it is missing. Tapping a notification opens one receipt directly or the combined overview.
-- Open receipts are intentionally short-lived and are **not included in JSON backups or PDF exports**. Complete them as regular fuel entries before exporting if their details should be retained. Regular fuel entries do not support attached photos.
+- Open receipts are intended to be grouped by trigger time into one combined local notification per trigger time, not one notification per receipt. The first reminder follows the configured delay or daily time; an ignored first reminder has one scheduled follow-up, also adjusted out of quiet hours. Times from 22:00 until before 08:00 are moved to 08:00.
+- Receipt reminders are intended not to request notification permission themselves and to be skipped if it is missing. Tapping a notification opens one receipt directly or the combined overview.
+- Open receipts are intentionally short-lived and are not intended to be included in backups or PDF exports. Complete them as regular fuel entries before exporting if their details should be retained. Regular fuel entries do not support attached photos.
 
 ## 4. Garage and vehicles
 
@@ -195,7 +196,7 @@ Revloguum targets people who manage one or more vehicles and want to document se
 3. For multiple vehicles the user can switch between vehicle cards.
 4. An additional card allows creating another vehicle.
 5. The pencil icon on a vehicle card opens editing of core data.
-6. The four tiles open service history, fuel history, payment history or analytics.
+6. The four tiles open service history, the vehicle timeline, payment history or analytics.
 7. Tapping the free area of the vehicle card opens vehicle management.
 
 ### UC-021: Create vehicle
@@ -208,19 +209,21 @@ Revloguum targets people who manage one or more vehicles and want to document se
 4. They enter make and model.
 5. They may add manufacture year and a nickname.
 6. They enter the odometer reading at purchase; this is the baseline for cost-per-kilometre statistics.
-7. They may enter the tank capacity, which is used as the full-tank reference.
-8. They may set a default price per litre.
-9. They save the vehicle.
+7. They may enter a purchase price and a residual value for full-cost calculations.
+8. They may enter the tank capacity, which is used as the full-tank reference.
+9. They may set a default price per litre.
+10. They save the vehicle.
 
 **Required fields and validations:**
 
 - Make must not be empty.
 - Model must not be empty.
 - Purchase odometer must be a valid non-negative number.
+- If provided, purchase price and residual value must be valid non-negative numbers.
 - If provided, tank capacity must be a valid number greater than zero.
 - Invalid values prevent saving and are indicated in the form.
 
-**Outcome:** The vehicle appears in the Garage and can be used as the active vehicle. Its current odometer is subsequently updated from fuel and service entries.
+**Outcome:** The vehicle appears in the Garage and can be used as the active vehicle. Its current odometer is subsequently recalculated from the purchase baseline and recorded fuel, service, and manual odometer readings.
 
 ### UC-022: Select or replace vehicle image
 
@@ -239,9 +242,9 @@ Revloguum targets people who manage one or more vehicles and want to document se
 
 1. The user opens the Garage and switches to the desired vehicle card.
 2. They see image, label and current odometer.
-3. Via the four tiles they open service history, fuel history, payment history or analytics.
+3. Via the four tiles they open service history, the vehicle timeline, payment history or analytics.
 4. The pencil opens vehicle core data editing.
-5. Tapping the rest of the card opens compact vehicle management with three targets: service intervals, payment intervals and vehicle documents.
+5. Tapping the rest of the card opens vehicle management with five targets: fuel history, service intervals, payment intervals, vehicle documents and open fuel receipts.
 
 ### UC-024: Edit vehicle
 
@@ -252,7 +255,7 @@ Revloguum targets people who manage one or more vehicles and want to document se
 3. They change any values.
 4. They save changes.
 
-**Outcome:** Overviews and future entries use the updated values. A manually set odometer serves as a lower bound; a higher odometer from remaining service or fuel entries remains authoritative.
+**Outcome:** Overviews and future entries use the updated values. The current odometer is derived as the maximum of the purchase baseline and the recorded fuel, service, and manual odometer readings, so editing the purchase baseline does not discard a higher recorded reading.
 
 Service intervals, payment intervals and vehicle documents are edited separately in vehicle management.
 
@@ -397,8 +400,7 @@ Service intervals, payment intervals and vehicle documents are edited separately
 3. For a group they see every included service type separately.
 4. Costs and notes are shown if present.
 5. Associated images are displayed as a gallery.
-6. Attached documents are shown with title, date, category and page count.
-7. The user can edit or delete the entry.
+6. The user can edit or delete the entry.
 
 ### UC-037: View service image fullscreen
 
@@ -430,7 +432,7 @@ Service intervals, payment intervals and vehicle documents are edited separately
 
 **Outcome on confirmation:** For a grouped workshop visit the entire group is deleted.
 
-After deletion the vehicle odometer is recalculated from the manually set baseline and the remaining service and fuel entries.
+After deletion the vehicle odometer is recalculated from the purchase baseline and the remaining fuel, service, and manual odometer readings.
 
 ## 6. Fuel entries
 
@@ -447,7 +449,7 @@ After deletion the vehicle odometer is recalculated from the manually set baseli
 7. The user may add an optional note, e.g. station, fuel type or trip context.
 8. They can cancel or save directly from the form.
 
-**Outcome:** The entry appears in fuel history. A higher odometer updates the vehicle.
+**Outcome:** The entry appears in fuel history. A higher odometer is intended to update the vehicle's current reading.
 
 ### UC-041: Correct or cancel refuel before saving
 
@@ -493,7 +495,7 @@ After deletion the vehicle odometer is recalculated from the manually set baseli
 2. They choose "Delete".
 3. They confirm the final deletion.
 4. History and fuel statistics are updated.
-5. The vehicle odometer falls back to the highest remaining service or fuel reading, but at least to the manually set baseline.
+5. The vehicle odometer falls back to the highest remaining fuel, service, or manual odometer reading, but at least to the purchase baseline.
 
 ## 7. Payments and other vehicle costs
 
@@ -556,14 +558,14 @@ After deletion the vehicle odometer is recalculated from the manually set baseli
 1. The user opens a vehicle's analytics.
 2. They see total recorded costs and their distribution.
 3. They see average fuel per refuel entry, average consumption, average price per litre and total litres.
-4. They see operating cost per kilometre and, when a residual value is set, full cost per kilometre using the vehicle's purchase price and residual value. Both values are unavailable until there is positive distance since the base odometer.
+4. They see operating cost per kilometre and, when a residual value is set, full cost per kilometre using the vehicle's purchase price and residual value. Both values are intended to be unavailable until there is positive distance since the purchase baseline.
 5. They see the monthly estimate of recurring payments.
 6. They see the number of recorded services.
 
 ### UC-061: Compare cost distributions
 
 - Total cost distribution compares service, fuel, insurance, maintenance and other payments.
-- Service-type distribution shows which service categories caused the highest recorded costs.
+- Service-type distribution shows which service categories caused the highest recorded costs (the chart appears when at least two service types have costs).
 - Payment-type distribution shows how other expenses map to configured payment types.
 - Categories without costs are not shown as artificial segments.
 
@@ -575,7 +577,7 @@ After deletion the vehicle odometer is recalculated from the manually set baseli
 - Total costs from fuel, services and payments are compared for the last six months.
 - Price per litre is shown as a time series along refuel data.
 - Calculated consumption is shown as a time series between consecutive refuels.
-- Monthly mileage is derived from recorded odometer readings of refuel entries, service entries and manual odometer updates.
+- Monthly mileage is derived from recorded odometer readings of refuel entries and manual odometer updates. Service entries are currently not included in this chart.
 - Month and date labels follow the chosen app language.
 
 ### UC-063: Enlarge a chart
@@ -598,8 +600,8 @@ After deletion the vehicle odometer is recalculated from the manually set baseli
 ### UC-065: Interpret analytics accuracy
 
 - Consumption between two refuels is only meaningful if the refuel fill levels are comparable, typically full refuels. There is currently no dedicated “full tank” flag.
-- Monthly kilometres are derived from recorded odometer readings (refuel entries, service entries and manual odometer updates). If no reading exists in a month, the next visible difference may span multiple months. An odometer swap to a lower reading is skipped instead of showing a negative distance.
-- The current odometer is derived as the maximum of the base odometer and all recorded readings. Manual readings below the current one therefore do not reduce it.
+- Monthly kilometres are derived from recorded odometer readings of refuel entries and manual odometer updates. Service entries are currently not included. If no reading exists in a month, the next visible difference may span multiple months. An odometer swap to a lower reading is skipped instead of showing a negative distance.
+- The current odometer is derived as the maximum of the purchase baseline and all recorded fuel, service, and manual odometer readings. Readings below the current one therefore do not reduce it.
 - Vehicle costs have no odometer field, so they do not contribute to odometer-derived metrics.
 - Purchase price and residual value are maintained on the vehicle profile; purchase price is not a payment category or operating cost.
 - Operating cost per kilometre includes service, fuel and recorded vehicle costs, divided by kilometres driven since the vehicle's base odometer.
@@ -688,21 +690,18 @@ After deletion the vehicle odometer is recalculated from the manually set baseli
 
 1. The user opens "Export PDF".
 2. They select the vehicle for the report.
-3. They decide separately whether to include service history, fuel history, manual odometer readings and payment history.
-4. They may include or exclude photos.
-5. They may include or exclude cost amounts.
-6. They may include or exclude notes.
-7. They may include or exclude documents.
-8. They decide separately whether to embed document image pages.
-9. They start generation.
+3. They decide separately whether to include service history, fuel history, manual odometer readings, payment history and documents.
+4. Under details they may include or exclude entry photos and scans, the vehicle photo on the cover, cost amounts, vehicle values and notes.
+5. The vehicle-values option is intended to be enabled only while cost amounts are enabled.
+6. They start generation.
 
-The Images detail option includes the vehicle photo, service and cost photos, and document-page scans for selected sections. Exported image copies are resized to at most 1800 pixels on the longest edge and JPEG-compressed; stored originals remain unchanged.
+The entry-photo option is intended to include service and cost photos plus document-page images for selected sections. Document page images are only included when documents are selected and the entry-photo option is enabled; the vehicle photo on the cover is controlled separately. Exported image copies are intended to be resized to at most 1800 pixels on the longest edge and JPEG-compressed; stored originals remain unchanged.
 
-When payment history and cost amounts are included, the report also shows the vehicle's purchase price and residual value when available.
+When payment history and cost amounts are included and the vehicle-values option is enabled, the report is intended to show the vehicle's purchase price and residual value when available.
 
-Grouped service entries appear under a shared heading and date/odometer. The group total is shown at the right when costs are enabled; individual services retain their own costs and notes, and shared photos appear separately at the end of the group.
+Grouped service entries are intended to appear under a shared heading and date/odometer. The group total is shown at the right when costs are enabled; individual services retain their own costs and notes, and shared photos appear separately at the end of the group.
 
-Each payment-history entry is shown as a separate block, with its own photo directly below its amount and notes.
+Each payment-history entry is intended to be shown as a separate block, with its photos below its amount and notes.
 
 **Validation:** At least one content area must be selected.
 
@@ -717,39 +716,60 @@ Each payment-history entry is shown as a separate block, with its own photo dire
 
 ### UC-100: Create encrypted backup
 
-1. The user selects "Export data".
-2. They enter a user-chosen password.
-3. Export cannot start without a password.
-4. The app prepares vehicle profile values, services, fuel entries, manual odometer readings, payments, intervals, custom types, documents and their referenced images as a backup file.
-5. After completion the app confirms the file is ready.
-6. The user opens the system dialog to save or share the file.
+1. The user opens "Backup & data transfer" in Settings and selects "Export data".
+2. They choose a backup password and repeat it. The confirmation is intended to require at least eight characters and matching entries.
+3. Export cannot start without a matching password.
+4. The app is intended to prepare vehicle profile values, services, fuel entries, manual odometer readings, payments, intervals, custom types, documents and their referenced images as an encrypted backup file. Open fuel receipts and notification settings are intended to be excluded.
+5. After completion the app confirms the backup is ready.
+6. The user can share/save the file through the system dialog or save it to a chosen folder (Android SAF).
 
-**Important note:** The password is required for later import. The app does not provide recovery for a forgotten export password.
+**Important note:** The password is required for later import. The app does not provide recovery for a forgotten backup password.
 
-If a referenced vehicle, service, cost or document image cannot be read, backup export fails instead of silently omitting it. Open fuel receipts and their photos are deliberately excluded because they are short-lived; see UC-017.
+If a referenced vehicle, service, cost or document image cannot be read, backup export is intended to fail instead of silently omitting it. Open fuel receipts and their photos are deliberately excluded because they are short-lived; see UC-017.
 
-### UC-101: Import backup
+### UC-101: Import backup from a file
 
-1. The user selects "Import data".
-2. They enter the backup password.
+1. The user opens "Backup & data transfer" and selects "Import data".
+2. They enter the backup password once.
 3. They choose a Revloguum backup file on the device.
-4. The app validates file and password.
+4. The app is intended to recognize both the current streaming backup format and the older JSON backup format and to validate file and password.
 5. Valid contents are imported.
 6. Records with the same identifier are replaced by the backup state; other existing data remains.
 7. Backups from older app versions without manual odometer readings remain importable.
 8. After import each vehicle's current odometer is recalculated from all restored readings.
 9. Vehicle lists and views are updated after successful import.
 10. Document pages are re-protected on the device during import.
-11. A completion summary reports restored record counts and any skipped images or invalid optional notes, with up to three affected locations.
+11. A completion summary is intended to report restored counts by type and any skipped images, invalid optional notes, or unknown tables, with up to ten affected locations and a count of remaining warnings.
 
 **Error cases:**
 
 - No password: Import will not start.
 - Selection cancelled: No data is changed.
 - Wrong password or corrupted file: No unconfirmed content is shown; the app reports the error.
-- File not in expected backup format: Import is rejected.
-- Missing or unreadable image: That attachment is skipped while other valid records are restored and reported in the summary.
-- Invalid optional note value: Only that note is skipped and reported; invalid core records still abort the import.
+- File not in expected backup format: Import code attempts to reject it.
+- Backup from a newer app version: The app asks the user to update the app.
+- Missing or unreadable image: That attachment is intended to be skipped while other valid records are restored and reported in the summary.
+- Invalid optional note value: Only that note is intended to be skipped and reported; invalid core records are intended to abort the import without applying it.
+
+### UC-102: Import from a backup folder
+
+1. The user opens "Backup & data transfer" and selects "Import from backup folder".
+2. They choose a folder created by auto-backup through the system folder picker.
+3. If the folder contains multiple database backups, they are listed newest first and the user selects one.
+4. The user enters the backup password.
+5. The app is intended to decrypt the selected database backup and restore referenced images from the `images/` subfolder.
+6. Missing or unreadable images and unknown tables are intended to be skipped and reported in the completion summary, using the same merge-by-identifier behavior as UC-101.
+
+### UC-103: Automatic backup to a folder
+
+1. The user opens "Backup & data transfer" and selects a target folder for auto-backup.
+2. They set a backup password with the same confirmation rules as UC-100. Changing an existing password is intended to replace it for future backups; existing backups still require the old password.
+3. They enable auto-backup and choose daily or weekly (default weekly). Enabling requires both a target folder and a password.
+4. A status card shows the last successful backup date and size, or that none exists yet, and warns when the last backup is older than two intervals.
+5. "Back up now" is intended to run an immediate backup when a folder and password are set.
+6. When due, auto-backup is intended to run on app start, when returning to the foreground, and shortly after data changes while the app is running. It is not a background OS task.
+7. Each run is intended to write an encrypted database backup, encrypted images only for newly referenced or changed images, and an encrypted manifest. Images are intended to be stored per backup key generation so changing the password does not make retained older backups unrestorable. Rotation is intended to keep daily database backups for the last 30 days, at least the newest three backup days, and to remove images of key generations no longer referenced by any retained database backup. Rotation is intended to run only after the new backup has been verified.
+8. After a failure, one retry is intended on the next trigger; the previous backup is intended to remain until a new one is complete. Cancelling a run is intended not to count as a failure.
 
 ## 13. Presentation and interaction
 
@@ -796,7 +816,7 @@ In Settings the user can see that local data and images are stored protected, th
 
 1. The user enters the correct confirmation code.
 2. They confirm deletion.
-3. Vehicles, histories, manual odometer readings, custom types, intervals, documents and associated image files are removed.
+3. Vehicles, histories, manual odometer readings, custom types, intervals, documents and associated image files are removed. Auto-backup settings and the stored auto-backup password are intended to be cleared as well.
 4. The vehicle selection is cleared.
 5. The app then shows the empty state without vehicles.
 
@@ -859,22 +879,22 @@ In Settings the user can see that local data and images are stored protected, th
 
 ### UC-143: View and edit a document
 
-- Tapping opens the document page-by-page in fullscreen.
-- With multiple pages the user can switch between pages and enlarge a page.
-- Title, category, date and note can be edited.
+- Tapping opens the document pages in fullscreen.
+- With multiple pages the user can switch between pages.
+- Long-pressing or using the edit action opens the editor, where title, category, date, note and pages can be changed.
 - Pages can be added, removed and reordered.
-- Document pages are stored protected like other app images.
+- Document pages are intended to be stored protected like other app images.
 
 ### UC-144: Delete a document
 
 1. The user initiates the delete action on the document.
 2. The app requests confirmation.
 3. After confirmation the document and image pages are removed.
-4. If the related service, payment or vehicle is deleted instead, related documents are also removed.
+4. If the related service, payment or vehicle is deleted instead, related documents are intended to be removed as well.
 
 ### UC-145: Backup and include documents in reports
 
-- The encrypted backup contains document metadata and all pages.
-- On import the pages are re-protected for the target device.
-- In the PDF export document metadata can be chosen independently of the image pages.
+- The encrypted backup is intended to contain document metadata and all pages.
+- On import the pages are intended to be re-protected for the target device.
+- In the PDF export document metadata and page images are controlled by the Documents and entry-photo options.
 - Vehicle documents are labeled with their association in the report. Service and payment photos use the report's photo option.
