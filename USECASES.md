@@ -324,6 +324,7 @@ Service intervals, payment intervals and vehicle documents are edited separately
 - At least one service type must be chosen.
 - Odometer must be a valid non-negative number.
 - The odometer must not decrease across dated service and fuel entries. Same-day entries and equal readings are allowed.
+- When the odometer conflicts with another dated entry, the message identifies that entry's type (service or fuel), date, and odometer reading.
 - Optional costs must be entered as a valid amount.
 
 **Outcome:** The entry appears in service history and can affect due dates and the vehicle odometer.
@@ -443,7 +444,7 @@ After deletion the vehicle odometer is recalculated from the purchase baseline a
 1. The date defaults to today for a new entry; the user can select another date. Editing an entry starts with its saved date.
 2. The user enters the odometer value in kilometres.
 3. The last refuel odometer is shown as orientation if available.
-4. Historical odometer values are allowed when they fit between the nearest dated service and fuel readings. Same-day entries and equal readings are allowed.
+4. Historical odometer values are allowed when they fit between the nearest dated service and fuel readings. Same-day entries and equal readings are allowed. If a value conflicts with another dated entry, the message names that entry's type, date, and odometer reading.
 5. The user enters the refuelled litres to two decimal places. The vehicle's tank capacity is separate from the amount entered and is used as the full-tank reference.
 6. Price per litre and total amount are shown as editable fields. Changing either value updates the other; changing litres recalculates the value that was not edited most recently.
 7. The user may add an optional note, e.g. station, fuel type or trip context.

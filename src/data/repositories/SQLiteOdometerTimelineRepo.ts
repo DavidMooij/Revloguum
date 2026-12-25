@@ -1,9 +1,13 @@
 import type * as SQLite from 'expo-sqlite';
-import type { OdometerTimelineBounds } from '../../domain/services/odometerTimeline';
+import type { OdometerEntrySource, OdometerTimelineBoundary, OdometerTimelineBounds } from '../../domain/services/odometerTimeline';
 
 type EntryTable = 'fuel_entries' | 'service_entries';
 type CandidateRow = { date_ts: number };
-type OdometerRow = { odometer_km: number | null };
+type BoundaryRow = {
+  odometer_km: number;
+  date_ts: number;
+  source: OdometerEntrySource;
+};
 
 function localDayBounds(timestamp: number) {
   const start = new Date(timestamp);
@@ -14,7 +18,11 @@ function localDayBounds(timestamp: number) {
 }
 
 export class SQLiteOdometerTimelineRepo {
-  constructor(private db: SQLite.SQLiteDatabase) {}
+  private db: SQLite.SQLiteDatabase;
+
+  constructor(db: SQLite.SQLiteDatabase) {
+    this.db = db;
+  }
 
   async getBounds(vehicleId: string, dateTs: number, excludedEntryIds: readonly string[] = []): Promise<OdometerTimelineBounds> {
     const targetDay = localDayBounds(dateTs);
@@ -30,12 +38,12 @@ export class SQLiteOdometerTimelineRepo {
     const previousDay = previousTimestamp === null ? null : localDayBounds(previousTimestamp);
     const nextDay = nextTimestamp === null ? null : localDayBounds(nextTimestamp);
 
-    const [previousMax, nextMin] = await Promise.all([
-      previousDay ? this.getDayExtreme(vehicleId, previousDay.start, previousDay.end, 'MAX', excludedEntryIds) : null,
-      nextDay ? this.getDayExtreme(vehicleId, nextDay.start, nextDay.end, 'MIN', excludedEntryIds) : null
+    const [previous, next] = await Promise.all([
+      previousDay ? this.getDayBoundary(vehicleId, previousDay.start, previousDay.end, 'MAX', excludedEntryIds) : null,
+      nextDay ? this.getDayBoundary(vehicleId, nextDay.start, nextDay.end, 'MIN', excludedEntryIds) : null
     ]);
 
-    return { previousMax, nextMin };
+    return { previous, next };
   }
 
   private async getNearestDate(
@@ -58,26 +66,34 @@ export class SQLiteOdometerTimelineRepo {
     return row?.date_ts ?? null;
   }
 
-  private async getDayExtreme(
+  private async getDayBoundary(
     vehicleId: string,
     startTs: number,
     endTs: number,
     aggregate: 'MAX' | 'MIN',
     excludedEntryIds: readonly string[]
-  ): Promise<number | null> {
+  ): Promise<OdometerTimelineBoundary | null> {
     const exclusion = this.exclusionClause(excludedEntryIds);
-    const row = await this.db.getFirstAsync<OdometerRow>(
-      `SELECT ${aggregate}(odometer_km) AS odometer_km
-       FROM (
-         SELECT odometer_km FROM fuel_entries
+    const order = aggregate === 'MAX' ? 'DESC' : 'ASC';
+    const row = await this.db.getFirstAsync<BoundaryRow>(
+      `SELECT odometer_km, date_ts, source FROM (
+         SELECT odometer_km, date_ts, 'fuel' AS source FROM fuel_entries
          WHERE vehicle_id = ? AND date_ts >= ? AND date_ts < ?${exclusion.sql}
          UNION ALL
-         SELECT odometer_km FROM service_entries
+         SELECT odometer_km, date_ts, 'service' AS source FROM service_entries
          WHERE vehicle_id = ? AND date_ts >= ? AND date_ts < ?${exclusion.sql}
-       );`,
+       )
+       ORDER BY odometer_km ${order}, date_ts ASC
+       LIMIT 1;`,
       [vehicleId, startTs, endTs, ...exclusion.params, vehicleId, startTs, endTs, ...exclusion.params]
     );
-    return row?.odometer_km ?? null;
+
+    if (!row) return null;
+    return {
+      odometerKm: row.odometer_km,
+      dateTs: row.date_ts,
+      source: row.source
+    };
   }
 
   private exclusionClause(excludedEntryIds: readonly string[]) {

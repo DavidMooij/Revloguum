@@ -12,6 +12,7 @@ import { useServiceTypes } from '../../hooks/useServiceTypes';
 import { useServiceEntryActions } from '../../hooks/useServiceHistory';
 import { useOdometerTimelineValidation } from '../../hooks/useOdometerTimelineValidation';
 import { useVehicles } from '../../hooks/useVehicles';
+import { formatDate } from '../../utils/date';
 import { getDatabase } from '../../data/db/database';
 import { SQLiteServiceEntryRepo } from '../../data/repositories/SQLiteServiceEntryRepo';
 import { generateUUID } from '../../utils/uuid';
@@ -138,7 +139,9 @@ export default function AddEntryScreen() {
         setErrors((previous) => ({
           ...previous,
           odometer: t(timelineIssue.kind === 'belowPrevious' ? 'common.odometerBelowTimeline' : 'common.odometerAboveTimeline', {
-            km: timelineIssue.boundaryKm.toLocaleString()
+            km: timelineIssue.boundaryKm.toLocaleString(),
+            date: formatDate(timelineIssue.dateTs),
+            source: t(timelineIssue.source === 'fuel' ? 'common.odometerSourceFuel' : 'common.odometerSourceService')
           })
         }));
         haptic.error();

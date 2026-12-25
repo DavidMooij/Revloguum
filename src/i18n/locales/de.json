@@ -13,8 +13,10 @@
     "saveChanges": "Änderungen speichern",
     "cannotBeUndone": "Kann nicht rückgängig gemacht werden.",
     "date": "Datum",
-    "odometerBelowTimeline": "Ein früherer Eintrag hat {{km}} km oder mehr. Passe Datum oder Kilometerstand an.",
-    "odometerAboveTimeline": "Ein späterer Eintrag hat {{km}} km oder weniger. Passe Datum oder Kilometerstand an."
+    "odometerBelowTimeline": "Ein früherer Eintrag ({{source}}) vom {{date}} hat {{km}} km. Passe Datum oder Kilometerstand an.",
+    "odometerAboveTimeline": "Ein späterer Eintrag ({{source}}) vom {{date}} hat {{km}} km. Passe Datum oder Kilometerstand an.",
+    "odometerSourceFuel": "Tankung",
+    "odometerSourceService": "Service"
   },
   "documents": {
     "title": "Dokumente",

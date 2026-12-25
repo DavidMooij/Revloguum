@@ -1,16 +1,34 @@
-export interface OdometerTimelineBounds {
-  previousMax: number | null;
-  nextMin: number | null;
+export type OdometerEntrySource = 'fuel' | 'service';
+
+export interface OdometerTimelineBoundary {
+  odometerKm: number;
+  dateTs: number;
+  source: OdometerEntrySource;
 }
 
-export type OdometerTimelineIssue = { kind: 'belowPrevious'; boundaryKm: number } | { kind: 'aboveNext'; boundaryKm: number };
+export interface OdometerTimelineBounds {
+  previous: OdometerTimelineBoundary | null;
+  next: OdometerTimelineBoundary | null;
+}
+
+export type OdometerTimelineIssue =
+  | ({ kind: 'belowPrevious'; boundaryKm: number } & OdometerTimelineBoundary)
+  | ({ kind: 'aboveNext'; boundaryKm: number } & OdometerTimelineBoundary);
 
 export function validateOdometerInTimeline(odometerKm: number, bounds: OdometerTimelineBounds): OdometerTimelineIssue | null {
-  if (bounds.previousMax !== null && odometerKm < bounds.previousMax) {
-    return { kind: 'belowPrevious', boundaryKm: bounds.previousMax };
+  if (bounds.previous && odometerKm < bounds.previous.odometerKm) {
+    return {
+      kind: 'belowPrevious',
+      boundaryKm: bounds.previous.odometerKm,
+      ...bounds.previous
+    };
   }
-  if (bounds.nextMin !== null && odometerKm > bounds.nextMin) {
-    return { kind: 'aboveNext', boundaryKm: bounds.nextMin };
+  if (bounds.next && odometerKm > bounds.next.odometerKm) {
+    return {
+      kind: 'aboveNext',
+      boundaryKm: bounds.next.odometerKm,
+      ...bounds.next
+    };
   }
   return null;
 }

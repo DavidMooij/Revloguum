@@ -13,8 +13,10 @@
     "saveChanges": "Save changes",
     "cannotBeUndone": "This action cannot be undone.",
     "date": "Date",
-    "odometerBelowTimeline": "An earlier entry has {{km}} km or more. Adjust the date or odometer.",
-    "odometerAboveTimeline": "A later entry has {{km}} km or less. Adjust the date or odometer."
+    "odometerBelowTimeline": "An earlier {{source}} entry from {{date}} has {{km}} km. Adjust the date or odometer.",
+    "odometerAboveTimeline": "A later {{source}} entry from {{date}} has {{km}} km. Adjust the date or odometer.",
+    "odometerSourceFuel": "fuel",
+    "odometerSourceService": "service"
   },
   "documents": {
     "title": "Documents",

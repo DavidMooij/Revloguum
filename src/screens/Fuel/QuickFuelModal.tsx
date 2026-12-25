@@ -24,6 +24,7 @@ import { typography, typeScale } from '../../theme/typography';
 import { haptic } from '@/utils/haptics';
 import DatePickerField from '../AddEntry/components/DatePickerField';
 import { useOdometerTimelineValidation } from '../../hooks/useOdometerTimelineValidation';
+import { formatDate } from '../../utils/date';
 import ModalDragHandle from '../components/ModalDragHandle';
 import FuelPhotoStrip from './components/FuelPhotoStrip';
 import FuelPhotoViewerModal from './components/FuelPhotoViewerModal';
@@ -242,7 +243,9 @@ export default function QuickFuelModal({
       if (timelineIssue) {
         setOdometerTimelineError(
           t(timelineIssue.kind === 'belowPrevious' ? 'common.odometerBelowTimeline' : 'common.odometerAboveTimeline', {
-            km: timelineIssue.boundaryKm.toLocaleString()
+            km: timelineIssue.boundaryKm.toLocaleString(),
+            date: formatDate(timelineIssue.dateTs),
+            source: t(timelineIssue.source === 'fuel' ? 'common.odometerSourceFuel' : 'common.odometerSourceService')
           })
         );
         haptic.error();
