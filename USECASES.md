@@ -770,6 +770,7 @@ If a referenced vehicle, service, cost or document image cannot be read, backup 
 6. When due, auto-backup is intended to run on app start, when returning to the foreground, and shortly after data changes while the app is running. It is not a background OS task.
 7. Each run is intended to write an encrypted database backup, encrypted images only for newly referenced or changed images, and an encrypted manifest. Images are intended to be stored per backup key generation so changing the password does not make retained older backups unrestorable. Rotation is intended to keep daily database backups for the last 30 days, at least the newest three backup days, and to remove images of key generations no longer referenced by any retained database backup. Rotation is intended to run only after the new backup has been verified.
 8. After a failure, one retry is intended on the next trigger; the previous backup is intended to remain until a new one is complete. Cancelling a run is intended not to count as a failure.
+9. Revloguum itself is not intended to upload data to a cloud service. If the selected folder is provided or synced by a cloud provider (for example Google Drive), upload and mobile-data usage are controlled by that provider's sync settings, not by Revloguum.
 
 ## 13. Presentation and interaction
 
