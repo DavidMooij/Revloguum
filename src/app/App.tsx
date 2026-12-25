@@ -17,6 +17,10 @@ import RootNavigator from './navigation/RootNavigator';
 import { FeedbackProvider } from '@/screens/components/feedback/Feedbackprovider';
 import { syncNotifications } from '@/notifications/syncNotifications';
 import { cleanupOpenFuelReceiptFilesAtStartup } from '@/data/openFuelReceiptCleanup';
+import { isBackupLockHeld } from '@/data/backupLock';
+import { cleanupDecryptedPreviews } from '@/security/cleanupPreviewCache';
+import { detectInterruptedBackupRun } from '@/data/backupRunStatus';
+import { runBackupIfDue } from '@/data/autoBackupRunner';
 import { SQLiteOpenFuelReceiptRepo } from '@/data/repositories/SQLiteOpenFuelReceiptRepo';
 import { OPEN_FUEL_RECEIPT_NOTIFICATION_TYPE, syncOpenFuelReceiptNotifications } from '@/notifications/syncOpenFuelReceiptNotifications';
 import { navigationRef } from './navigation/navigationRef';
@@ -79,6 +83,8 @@ export default function App() {
   useEffect(() => {
     getDatabase()
       .then(() => cleanupOpenFuelReceiptFilesAtStartup())
+      .then(() => detectInterruptedBackupRun())
+      .then(() => cleanupDecryptedPreviews())
       .then(() => setDbReady(true))
       .catch(() => setInitError(i18n.t('common.databaseOpenFailed')));
   }, [setDbReady]);
@@ -87,10 +93,14 @@ export default function App() {
     if (!isDbReady) return;
 
     syncNotifications();
+    void runBackupIfDue();
 
     const sub = AppState.addEventListener('change', (status: AppStateStatus) => {
       if (status === 'active') {
         syncNotifications();
+        void runBackupIfDue();
+      } else if (status === 'background') {
+        if (!isBackupLockHeld()) void cleanupDecryptedPreviews();
       }
     });
 

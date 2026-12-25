@@ -33,8 +33,10 @@ export default function ExportPdfScreen() {
   const [includeKmUpdates, setIncludeKmUpdates] = useState(true);
   const [includeCosts, setIncludeCosts] = useState(true);
   const [includeImages, setIncludeImages] = useState(false);
+  const [includeVehiclePhoto, setIncludeVehiclePhoto] = useState(false);
   const [includeDocuments, setIncludeDocuments] = useState(true);
   const [includeCostValues, setIncludeCostValues] = useState(true);
+  const [includeVehicleValues, setIncludeVehicleValues] = useState(true);
   const [includeNotes, setIncludeNotes] = useState(true);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -52,8 +54,10 @@ export default function ExportPdfScreen() {
       includeKmUpdates,
       includeCosts,
       includeImages,
+      includeVehiclePhoto,
       includeDocuments,
       includeCostValues,
+      includeVehicleValues,
       includeNotes
     };
     const result = await generatePdf(options);
@@ -112,7 +116,20 @@ export default function ExportPdfScreen() {
         <Text style={styles.sectionLabel}>{t('settings.pdfDetails')}</Text>
         <View style={styles.section}>
           <OptionRow icon="images" label={t('settings.pdfIncludeImages')} value={includeImages} onChange={setIncludeImages} />
+          <OptionRow
+            icon="image"
+            label={t('settings.pdfIncludeVehiclePhoto')}
+            value={includeVehiclePhoto}
+            onChange={setIncludeVehiclePhoto}
+          />
           <OptionRow icon="euro-sign" label={t('settings.pdfIncludeCosts')} value={includeCostValues} onChange={setIncludeCostValues} />
+          <OptionRow
+            icon="coins"
+            label={t('settings.pdfIncludeVehicleValues')}
+            value={includeVehicleValues}
+            onChange={setIncludeVehicleValues}
+            disabled={!includeCosts || !includeCostValues}
+          />
           <OptionRow icon="align-left" label={t('settings.pdfIncludeNotes')} value={includeNotes} onChange={setIncludeNotes} />
         </View>
 

@@ -33,5 +33,6 @@ export type RootStackParamList = {
   ExportPdf: undefined;
   NotificationSettings: undefined;
   FuelSettings: undefined;
+  BackupSettings: undefined;
   OpenFuelReceipts: { vehicleId?: string; receiptId?: string };
 };

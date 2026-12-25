@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View, Text, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, TouchableOpacity } from 'react-native';
+import { AppState, View, Text, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, TouchableOpacity } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp, NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -93,12 +93,21 @@ export default function AddVehicleScreen() {
     })();
   }, [editId]);
 
+  const [photoReloadKey, setPhotoReloadKey] = useState(0);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') setPhotoReloadKey((value) => value + 1);
+    });
+    return () => subscription.remove();
+  }, []);
+
   useEffect(() => {
     if (!photoPath) return;
     decryptImage(photoPath)
       .then(setDisplayUri)
       .catch(() => {});
-  }, [photoPath]);
+  }, [photoPath, photoReloadKey]);
 
   const pickPhoto = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({ quality: 0.8 });

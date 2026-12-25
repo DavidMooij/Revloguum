@@ -10,6 +10,7 @@ import i18n from '@/i18n';
 import { computeServiceDueStatus, isOverdueByKm, isServiceOverdue, isUpcomingByKm } from '@/domain/services/serviceDue';
 import { computePaymentDueOccurrences } from '@/domain/services/paymentDue';
 import { syncOpenFuelReceiptNotifications } from '@/notifications/syncOpenFuelReceiptNotifications';
+import { scheduleAutoBackupAfterChange } from '@/data/autoBackupScheduler';
 
 const CHANNEL_ID = 'revlog-reminders';
 const NS = 'revlog-local-reminder';
@@ -279,6 +280,8 @@ async function initLocalNotifications(): Promise<void> {
 }
 
 export async function syncNotifications(): Promise<void> {
+  // Every data change that resyncs notifications also arms the debounced auto-backup check.
+  scheduleAutoBackupAfterChange();
   await syncOpenFuelReceiptNotifications();
   try {
     await initLocalNotifications();

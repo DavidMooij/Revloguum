@@ -16,8 +16,8 @@ function hexToBuffer(hex: string) {
   return Buffer.from(bytes);
 }
 
-export async function encryptImage(uri: string): Promise<string> {
-  const keyHex = await getDatabaseKey();
+export async function encryptImage(uri: string, cachedKeyHex?: string): Promise<string> {
+  const keyHex = cachedKeyHex ?? (await getDatabaseKey());
 
   const key = hexToBuffer(keyHex);
 
@@ -82,8 +82,8 @@ export async function encryptImagePaths(paths: string[]): Promise<string[]> {
   }
 }
 
-export async function decryptImage(encryptedPath: string): Promise<string> {
-  const keyHex = await getDatabaseKey();
+export async function decryptImage(encryptedPath: string, cachedKeyHex?: string): Promise<string> {
+  const keyHex = cachedKeyHex ?? (await getDatabaseKey());
 
   const key = hexToBuffer(keyHex);
 

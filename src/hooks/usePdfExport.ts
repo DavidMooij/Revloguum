@@ -25,8 +25,10 @@ export interface PdfExportOptions {
   includeKmUpdates: boolean;
   includeCosts: boolean;
   includeImages: boolean;
+  includeVehiclePhoto: boolean;
   includeDocuments: boolean;
   includeCostValues: boolean;
+  includeVehicleValues: boolean;
   includeNotes: boolean;
   dateFrom?: number;
   dateTo?: number;
@@ -45,8 +47,10 @@ function getImageDimensions(uri: string): Promise<{ width: number; height: numbe
 }
 
 async function imageToDataUri(path: string): Promise<string | null> {
+  const isEncrypted = path.endsWith('.enc');
+  let uri: string | null = null;
   try {
-    const uri = path.endsWith('.enc') ? await decryptImage(path) : path;
+    uri = isEncrypted ? await decryptImage(path) : path;
     const { width, height } = await getImageDimensions(uri);
     const scale = Math.min(1, 1800 / Math.max(width, height));
     const context = ImageManipulator.ImageManipulator.manipulate(uri);
@@ -77,6 +81,10 @@ async function imageToDataUri(path: string): Promise<string | null> {
     }
   } catch {
     return null;
+  } finally {
+    if (isEncrypted && uri) {
+      await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {});
+    }
   }
 }
 
@@ -107,10 +115,13 @@ export function usePdfExport() {
 
         let serviceSection = '';
         let serviceCount = 0;
-        const vehiclePhotoDataUri = options.includeImages && vehicle.photoPath ? await imageToDataUri(vehicle.photoPath) : null;
+        const vehiclePhotoDataUri = options.includeVehiclePhoto && vehicle.photoPath ? await imageToDataUri(vehicle.photoPath) : null;
         const vehiclePhotoHtml = vehiclePhotoDataUri ? `<img class="cover-photo" src="${vehiclePhotoDataUri}" />` : '';
         const vehicleValuesHtml =
-          options.includeCosts && options.includeCostValues && (vehicle.purchasePrice != null || vehicle.residualValue != null)
+          options.includeCosts &&
+          options.includeCostValues &&
+          options.includeVehicleValues &&
+          (vehicle.purchasePrice != null || vehicle.residualValue != null)
             ? `<div class="vehicle-values">
                 ${vehicle.purchasePrice != null ? `<div class="vehicle-value"><div class="vehicle-value-label">${escapeHtml(t('settings.pdfPurchasePrice'))}</div><div class="vehicle-value-amount">${formatCost(vehicle.purchasePrice)}</div></div>` : ''}
                 ${vehicle.residualValue != null ? `<div class="vehicle-value"><div class="vehicle-value-label">${escapeHtml(t('settings.pdfResidualValue'))}</div><div class="vehicle-value-amount">${formatCost(vehicle.residualValue)}</div></div>` : ''}

@@ -24,16 +24,49 @@ import { formatDate, todayTs } from '../utils/date';
 import { recalculateVehicleOdometer } from '../utils/updateVehicleOdometer';
 import { decryptImage, deleteEncryptedImage, encryptImage } from '@/security/imageEncryption';
 import { syncOpenFuelReceiptNotifications } from '@/notifications/syncOpenFuelReceiptNotifications';
+import { fromByteArray, toByteArray } from 'react-native-quick-base64';
+import type { TFunction } from 'i18next';
+import { getDatabaseKey } from '@/security/keyManager';
+import {
+  BACKUP_DEFAULT_ITERATIONS,
+  BACKUP_HEADER_BYTES,
+  BackupStreamError,
+  decodeBackupStreamHeader,
+  decryptBackupStream,
+  deriveBackupStreamKey,
+  looksLikeBackupStream,
+  type BackupStreamWriter
+} from '@/domain/services/backupStreamFormat';
+import { clearBackupRunStatus, markBackupRunRunning } from '@/data/backupRunStatus';
+import { acquireBackupLock } from '@/data/backupLock';
+import {
+  BACKUP_RECORD_APP,
+  BACKUP_RECORD_FORMAT_VERSION,
+  BACKUP_RECORD_MAX_BYTES,
+  BackupRecordParser,
+  encodeBackupRecord,
+  isNewerBackupSchema
+} from '@/domain/services/backupRecordStream';
+import { BACKUP_TABLE_PAYLOAD_KEYS, classifyBackupTables } from '@/domain/services/backupTables';
+import { writeDatabaseRecords } from '@/data/backupRecords';
+import { createBackupFileWriter, createBytesBackupSource, createFileBackupSource, decryptBackupBytes } from '@/security/streamingBackup';
+import { createSafBackupFolder, type BackupFolderFile } from '@/data/backupFolder';
+import { SecureStoreAutoBackupRepo } from '@/data/repositories/SecureStoreAutoBackupRepo';
+import { defaultAutoBackupSettings } from '@/domain/entities/AutoBackupSettings';
+import { cancelScheduledAutoBackup } from '@/data/autoBackupScheduler';
+import { cleanupDecryptedPreviews } from '@/security/cleanupPreviewCache';
 
-export type ExportResult = { success: true; fileUri: string } | { success: false; error: string };
+export type ExportResult = { success: true; fileUri: string } | { success: false; error: string; cancelled?: true };
 
 export interface ImportIssue {
-  kind: 'image' | 'note';
+  kind: 'image' | 'note' | 'table';
   source?: 'vehicle' | 'service' | 'cost' | 'document';
   location: string;
 }
 
 export interface ImportSummary {
+  /** Which backup format was recognized. */
+  format?: 'legacy' | 'streaming';
   counts: {
     vehicles: number;
     serviceEntries: number;
@@ -204,6 +237,15 @@ function parseImagePaths(value: unknown): string[] {
   return Array.isArray(paths) ? paths.filter((path): path is string => typeof path === 'string') : [];
 }
 
+function findBackupImageFile(files: Map<string, BackupFolderFile>, id: string): BackupFolderFile | undefined {
+  const direct = files.get(`${id}.rvlgimg`);
+  if (direct) return direct;
+  for (const [name, file] of files) {
+    if (name.endsWith(`_${id}.rvlgimg`)) return file;
+  }
+  return undefined;
+}
+
 function cleanLocation(value: unknown, fallback: string): string {
   if (typeof value !== 'string' || !value.trim()) return fallback;
   return value.replace(/\s+/g, ' ').trim().slice(0, 64);
@@ -307,34 +349,13 @@ async function deriveKey(password: string, salt: Uint8Array<ArrayBuffer>): Promi
   const enc = new TextEncoder();
   const base = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']);
   return crypto.subtle.deriveKey(
-    { name: 'PBKDF2', salt, iterations: 650000, hash: 'SHA-256' },
+    { name: 'PBKDF2', salt, iterations: BACKUP_DEFAULT_ITERATIONS, hash: 'SHA-256' },
     base,
     { name: 'AES-GCM', length: 256 },
     false,
     ['encrypt', 'decrypt']
   );
 }
-async function encryptPayload(plaintext: string, password: string): Promise<EncryptedEnvelope> {
-  const salt = randomBytes(32);
-  const iv = randomBytes(12);
-  const key = await deriveKey(password, salt);
-  const ct = await crypto.subtle.encrypt(
-    {
-      name: 'AES-GCM',
-      iv,
-      additionalData: encodeAuthContext(BACKUP_AUTH_CONTEXT)
-    },
-    key,
-    new TextEncoder().encode(plaintext)
-  );
-  return {
-    version: 2,
-    salt: toHex(salt),
-    iv: toHex(iv),
-    data: toHex(new Uint8Array(ct))
-  };
-}
-
 async function decryptPayload(env: EncryptedEnvelope, password: string): Promise<string> {
   const salt = fromHex(env.salt);
   const iv = fromHex(env.iv);
@@ -366,83 +387,14 @@ async function decryptPayload(env: EncryptedEnvelope, password: string): Promise
   return new TextDecoder().decode(pt);
 }
 
-async function readAllData(): Promise<BackupPayload> {
-  const db = await getDatabase();
-
-  const [vehicles, serviceTypes, paymentTypes, serviceEntries, fuelEntries, kmUpdates, vehicleCosts, documents, documentPages] =
-    await Promise.all([
-      db.getAllAsync<any>('SELECT * FROM vehicles;'),
-      db.getAllAsync<any>('SELECT * FROM service_types;'),
-      db.getAllAsync<any>('SELECT * FROM payment_types;'),
-      db.getAllAsync<any>('SELECT * FROM service_entries;'),
-      db.getAllAsync<any>('SELECT * FROM fuel_entries;'),
-      db.getAllAsync<any>('SELECT * FROM km_updates;'),
-      db.getAllAsync<any>('SELECT * FROM vehicle_costs;'),
-      db.getAllAsync<any>('SELECT * FROM documents;'),
-      db.getAllAsync<any>('SELECT * FROM document_pages;')
-    ]);
-
-  const images: Record<string, string> = {};
-
-  for (const entry of serviceEntries) {
-    let paths: string[] = [];
-    try {
-      paths = JSON.parse(entry.image_paths ?? '[]');
-    } catch {}
-    for (let i = 0; i < paths.length; i++) {
-      const decryptedUri = await decryptImage(paths[i]);
-
-      images[`${entry.id}_${i}`] = await FileSystem.readAsStringAsync(decryptedUri, {
-        encoding: FileSystem.EncodingType.Base64
-      });
-    }
+async function restoreAllData(
+  payload: BackupPayload,
+  preRestored?: {
+    restored: Record<string, string>;
+    encryptedPaths: string[];
+    checkMissingImages?: boolean;
   }
-
-  for (const cost of vehicleCosts) {
-    let paths: string[] = [];
-    try {
-      paths = JSON.parse(cost.image_paths ?? '[]');
-    } catch {}
-    for (let i = 0; i < paths.length; i++) {
-      const decryptedUri = paths[i].endsWith('.enc') ? await decryptImage(paths[i]) : paths[i];
-      images[`cost_${cost.id}_${i}`] = await FileSystem.readAsStringAsync(decryptedUri, {
-        encoding: FileSystem.EncodingType.Base64
-      });
-    }
-  }
-
-  for (const v of vehicles) {
-    const photoPath: string | null = v.photo_path ?? null;
-    if (photoPath) {
-      const decryptedUri = photoPath.endsWith('.enc') ? await decryptImage(photoPath) : photoPath;
-      images[`vehicle_photo_${v.id}`] = await FileSystem.readAsStringAsync(decryptedUri, { encoding: FileSystem.EncodingType.Base64 });
-    }
-  }
-
-  for (const page of documentPages) {
-    const decryptedUri = page.path.endsWith('.enc') ? await decryptImage(page.path) : page.path;
-    images[`document_page_${page.id}`] = await FileSystem.readAsStringAsync(decryptedUri, {
-      encoding: FileSystem.EncodingType.Base64
-    });
-  }
-
-  return {
-    version: 7,
-    exportedAt: Date.now(),
-    vehicles,
-    serviceTypes,
-    paymentTypes,
-    serviceEntries,
-    fuelEntries,
-    kmUpdates,
-    vehicleCosts,
-    documents,
-    documentPages,
-    images
-  };
-}
-
-async function restoreAllData(payload: BackupPayload): Promise<ImportSummary> {
+): Promise<ImportSummary> {
   const db = await getDatabase();
 
   const costIds = new Set((payload.vehicleCosts ?? []).map((cost) => cost.id));
@@ -556,10 +508,24 @@ async function restoreAllData(payload: BackupPayload): Promise<ImportSummary> {
     });
   }
 
-  const { restored, encryptedPaths } = await prepareImportImages(imageReferences, payload.images);
-  const issues: ImportIssue[] = imageReferences.flatMap((reference) =>
-    restored[reference.key] ? [] : [{ kind: 'image' as const, source: reference.source, location: reference.location }]
-  );
+  let restored: Record<string, string>;
+  let encryptedPaths: string[];
+  let issues: ImportIssue[];
+
+  if (preRestored) {
+    ({ restored, encryptedPaths } = preRestored);
+    issues =
+      preRestored.checkMissingImages === false
+        ? []
+        : imageReferences.flatMap((reference) =>
+            restored[reference.key] ? [] : [{ kind: 'image' as const, source: reference.source, location: reference.location }]
+          );
+  } else {
+    ({ restored, encryptedPaths } = await prepareImportImages(imageReferences, payload.images));
+    issues = imageReferences.flatMap((reference) =>
+      restored[reference.key] ? [] : [{ kind: 'image' as const, source: reference.source, location: reference.location }]
+    );
+  }
 
   const importedDocumentIds = (payload.documents ?? []).filter((document) => !legacyCostDocumentIds.has(document.id)).length;
 
@@ -614,18 +580,42 @@ async function restoreAllData(payload: BackupPayload): Promise<ImportSummary> {
       for (const t of payload.serviceTypes ?? []) {
         if (t.is_system || t.isSystem) continue;
         await db.runAsync(
-          `INSERT OR IGNORE INTO service_types (id,name,icon,is_system,sort_order,created_at)
-         VALUES (?,?,?,0,?,?);`,
-          [t.id, t.name, t.icon ?? 'wrench', t.sort_order ?? t.sortOrder ?? 0, t.created_at ?? t.createdAt ?? Date.now()]
+          `INSERT INTO service_types (id,name,translation_key,icon,is_system,sort_order,created_at)
+         VALUES (?,?,?,?,0,?,?)
+         ON CONFLICT(id) DO UPDATE SET
+           name = excluded.name,
+           translation_key = excluded.translation_key,
+           icon = excluded.icon,
+           sort_order = excluded.sort_order;`,
+          [
+            t.id,
+            t.name,
+            t.translation_key ?? t.translationKey ?? null,
+            t.icon ?? 'wrench',
+            t.sort_order ?? t.sortOrder ?? 0,
+            t.created_at ?? t.createdAt ?? Date.now()
+          ]
         );
       }
 
       for (const t of payload.paymentTypes ?? []) {
         if (t.id === 'purchase' || t.is_system || t.isSystem) continue;
         await db.runAsync(
-          `INSERT OR IGNORE INTO payment_types (id,name,translation_key,icon,is_system,sort_order,created_at)
-         VALUES (?,?,NULL,?,0,?,?);`,
-          [t.id, t.name, t.icon ?? 'receipt', t.sort_order ?? t.sortOrder ?? 0, t.created_at ?? t.createdAt ?? Date.now()]
+          `INSERT INTO payment_types (id,name,translation_key,icon,is_system,sort_order,created_at)
+         VALUES (?,?,?,?,0,?,?)
+         ON CONFLICT(id) DO UPDATE SET
+           name = excluded.name,
+           translation_key = excluded.translation_key,
+           icon = excluded.icon,
+           sort_order = excluded.sort_order;`,
+          [
+            t.id,
+            t.name,
+            t.translation_key ?? t.translationKey ?? null,
+            t.icon ?? 'receipt',
+            t.sort_order ?? t.sortOrder ?? 0,
+            t.created_at ?? t.createdAt ?? Date.now()
+          ]
         );
       }
 
@@ -795,36 +785,240 @@ async function restoreAllData(payload: BackupPayload): Promise<ImportSummary> {
       paymentTypes: (payload.paymentTypes ?? []).filter(
         (paymentType) => paymentType.id !== 'purchase' && !paymentType.is_system && !paymentType.isSystem
       ).length,
-      images: Math.max(0, imageReferences.length - issues.filter((issue) => issue.kind === 'image').length)
+      images: preRestored
+        ? Object.keys(restored).length
+        : Math.max(0, imageReferences.length - issues.filter((issue) => issue.kind === 'image').length)
     },
     issues
   };
+}
+
+async function readCurrentSchemaVersion(): Promise<number> {
+  const db = await getDatabase();
+  const row = await db.getFirstAsync<{ version: number }>('SELECT version FROM schema_version LIMIT 1;');
+  return row?.version ?? 0;
+}
+
+/**
+ * Import of the streaming format. Database rows are collected (small), images
+ * are restored one at a time so no single large payload is held in memory.
+ */
+async function importStreamingBackup(
+  fileUri: string,
+  password: string,
+  t: TFunction,
+  onProgress?: (processedBytes: number) => void
+): Promise<ImportResult> {
+  const deviceKeyHex = await getDatabaseKey();
+  const currentSchemaVersion = await readCurrentSchemaVersion();
+  const tables: Record<string, Record<string, unknown>[]> = Object.create(null);
+  const restored: Record<string, string> = Object.create(null);
+  const encryptedPaths: string[] = [];
+  const issues: ImportIssue[] = [];
+  let metaSeen = false;
+  let endSeen = false;
+  let tempIndex = 0;
+
+  const parser = new BackupRecordParser(async (record) => {
+    if (record.type === 'meta') {
+      metaSeen = true;
+      if (record.app !== BACKUP_RECORD_APP) throw new Error('Invalid backup record: unexpected app');
+      if (record.formatVersion > BACKUP_RECORD_FORMAT_VERSION) {
+        throw new BackupStreamError('version-unsupported');
+      }
+      if (isNewerBackupSchema(record.schemaVersion, currentSchemaVersion)) {
+        throw new BackupStreamError('version-unsupported');
+      }
+      return;
+    }
+
+    if (!metaSeen) throw new Error('Invalid backup record: missing meta');
+
+    if (record.type === 'row') {
+      (tables[record.table] ??= []).push(record.row);
+      return;
+    }
+
+    if (record.type === 'end') {
+      endSeen = true;
+      return;
+    }
+
+    // Image references belong to folder backups; the folder import resolves them.
+    if (record.type !== 'image') return;
+
+    const tempPath = `${FileSystem.cacheDirectory}revloguum-import-${tempIndex++}.jpg`;
+    try {
+      await FileSystem.writeAsStringAsync(tempPath, record.data, { encoding: FileSystem.EncodingType.Base64 });
+      await validateImageFile(tempPath);
+      const encryptedPath = await encryptImage(tempPath, deviceKeyHex);
+      const previous = restored[record.key];
+      if (previous) {
+        const previousIndex = encryptedPaths.indexOf(previous);
+        if (previousIndex >= 0) encryptedPaths.splice(previousIndex, 1);
+        await deleteEncryptedImage(previous).catch(() => {});
+      }
+      restored[record.key] = encryptedPath;
+      encryptedPaths.push(encryptedPath);
+    } catch {
+      issues.push({ kind: 'image', source: record.source, location: record.location });
+    } finally {
+      await FileSystem.deleteAsync(tempPath, { idempotent: true }).catch(() => {});
+    }
+  });
+
+  try {
+    await decryptBackupStream(crypto.subtle, createFileBackupSource(fileUri), { write: (chunk) => parser.write(chunk) }, password, {
+      onProgress: (progress) => onProgress?.(progress.processedBytes)
+    });
+    await parser.end();
+    if (!metaSeen || !endSeen) throw new Error('Incomplete backup');
+  } catch (error) {
+    await Promise.all(encryptedPaths.map((path) => deleteEncryptedImage(path).catch(() => {})));
+    if (error instanceof BackupStreamError && error.code === 'version-unsupported') {
+      return { success: false, error: t('settings.backupFromNewerVersion') };
+    }
+    return { success: false, error: t('settings.wrongPasswordOrCorruptBackup') };
+  }
+
+  for (const table of classifyBackupTables(Object.keys(tables)).unknown) {
+    issues.push({ kind: 'table', location: table });
+  }
+
+  const payload: BackupPayload = {
+    version: 7,
+    exportedAt: Date.now(),
+    vehicles: [],
+    serviceEntries: [],
+    fuelEntries: [],
+    vehicleCosts: []
+  };
+
+  for (const [table, rows] of Object.entries(tables)) {
+    const payloadKey = BACKUP_TABLE_PAYLOAD_KEYS[table];
+    if (payloadKey) (payload as unknown as Record<string, unknown[]>)[payloadKey] = rows;
+  }
+
+  try {
+    const summary = await restoreAllData(payload, { restored, encryptedPaths });
+    return { success: true, summary: { ...summary, format: 'streaming', issues: [...issues, ...summary.issues] } };
+  } catch {
+    return { success: false, error: t('settings.importFailed') };
+  }
 }
 
 export function useExport() {
   const { t } = useTranslation();
 
   /**
-   * Export: reads all data → PBKDF2+AES-256-GCM encrypt with user password →
-   * writes .rvlg file → returns fileUri (does NOT share yet).
+   * Export: streams meta/row/image records into the encrypted backup format.
+   * Images are re-encrypted with the backup password so the file stays portable.
    */
   const exportDatabase = useCallback(
-    async (password: string): Promise<ExportResult> => {
+    async (
+      password: string,
+      options?: { onProgress?: (processedBytes: number) => void; shouldAbort?: () => boolean }
+    ): Promise<ExportResult> => {
+      const release = acquireBackupLock();
+      if (!release) return { success: false, error: t('backup.exportBusy') };
+
+      const fileUri = `${FileSystem.cacheDirectory}Revloguum_backup_${formatDate(todayTs())}.rvlg`;
+
       try {
-        const payload = await readAllData();
-        const envelope = await encryptPayload(JSON.stringify(payload), password);
-        const fileContent = JSON.stringify(envelope);
+        const db = await getDatabase();
+        const deviceKeyHex = await getDatabaseKey();
 
-        const filename = `Revloguum_backup_${formatDate(todayTs())}.rvlg`;
-        const fileUri = FileSystem.cacheDirectory + filename;
+        await markBackupRunRunning(fileUri);
 
-        await FileSystem.writeAsStringAsync(fileUri, fileContent, {
-          encoding: FileSystem.EncodingType.UTF8
-        });
+        try {
+          try {
+            const writer = await createBackupFileWriter(fileUri, password, {
+              blockBytes: 4 * 1024 * 1024,
+              onProgress: options?.onProgress,
+              shouldAbort: options?.shouldAbort
+            });
+
+            await writeDatabaseRecords(db, writer, async (image) => {
+              const isEncrypted = image.path.endsWith('.enc');
+              const previewUri = isEncrypted ? await decryptImage(image.path, deviceKeyHex) : image.path;
+              try {
+                const data = await FileSystem.readAsStringAsync(previewUri, { encoding: FileSystem.EncodingType.Base64 });
+                if (data.length + 512 > BACKUP_RECORD_MAX_BYTES) {
+                  throw new Error('Backup image record exceeds the maximum record size');
+                }
+                await writer.write(
+                  encodeBackupRecord({ type: 'image', key: image.key, source: image.source, location: image.location, data })
+                );
+              } finally {
+                if (isEncrypted) {
+                  await FileSystem.deleteAsync(previewUri, { idempotent: true }).catch(() => {});
+                }
+              }
+            });
+            await writer.finalize();
+          } catch (error) {
+            await FileSystem.deleteAsync(fileUri, { idempotent: true }).catch(() => {});
+            throw error;
+          }
+        } finally {
+          await clearBackupRunStatus();
+        }
 
         return { success: true, fileUri };
-      } catch {
+      } catch (error) {
+        if (error instanceof BackupStreamError && error.code === 'aborted') {
+          return { success: false, cancelled: true, error: t('backup.exportCancelled') };
+        }
         return { success: false, error: t('settings.exportFailed') };
+      } finally {
+        release();
+      }
+    },
+    [t]
+  );
+
+  /** Step 2b: copy the prepared backup into a user-picked folder via SAF (streamed). */
+  const saveExportFileToFolder = useCallback(
+    async (fileUri: string): Promise<{ success: boolean; error?: string }> => {
+      let targetUri: string | null = null;
+      try {
+        const permission = await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync();
+        if (!permission.granted) return { success: false, error: t('settings.saveToFolderFailed') };
+
+        const info = await FileSystem.getInfoAsync(fileUri);
+        if (!info.exists || info.isDirectory) {
+          return { success: false, error: t('settings.saveToFolderFailed') };
+        }
+
+        const fileName = fileUri.split('/').pop() ?? `Revloguum_backup_${Date.now()}.rvlg`;
+        targetUri = await FileSystem.StorageAccessFramework.createFileAsync(
+          permission.directoryUri,
+          fileName,
+          'application/octet-stream'
+        );
+
+        const total = info.size ?? 0;
+        const chunkBytes = 1024 * 1024;
+
+        for (let position = 0; position < total; position += chunkBytes) {
+          const length = Math.min(chunkBytes, total - position);
+          const base64 = await FileSystem.readAsStringAsync(fileUri, {
+            encoding: FileSystem.EncodingType.Base64,
+            position,
+            length
+          });
+          await FileSystem.writeAsStringAsync(targetUri, base64, {
+            encoding: FileSystem.EncodingType.Base64,
+            append: position > 0
+          });
+        }
+
+        return { success: true };
+      } catch {
+        if (targetUri) {
+          await FileSystem.deleteAsync(targetUri, { idempotent: true }).catch(() => {});
+        }
+        return { success: false, error: t('settings.saveToFolderFailed') };
       }
     },
     [t]
@@ -860,7 +1054,7 @@ export function useExport() {
    * DB stays open the whole time - no file system manipulation.
    */
   const importDatabase = useCallback(
-    async (password: string): Promise<ImportResult> => {
+    async (password: string, options?: { onProgress?: (processedBytes: number) => void }): Promise<ImportResult> => {
       if (!password.trim()) {
         return { success: false, error: t('settings.passwordRequired') };
       }
@@ -876,34 +1070,214 @@ export function useExport() {
       }
       if (picked.canceled) return { success: false, cancelled: true };
 
+      const release = acquireBackupLock();
+      if (!release) return { success: false, error: t('backup.exportBusy') };
+
       try {
-        const fileContent = await FileSystem.readAsStringAsync(picked.assets[0].uri, { encoding: FileSystem.EncodingType.UTF8 });
-
-        const envelope: EncryptedEnvelope = JSON.parse(fileContent);
-        if (envelope.version !== 2 || !envelope.iv || !envelope.data || !envelope.salt) {
-          return { success: false, error: t('settings.invalidBackupFile') };
-        }
-
-        let json: string;
         try {
-          json = await decryptPayload(envelope, password);
+          const fileUri = picked.assets[0].uri;
+          const head = toByteArray(
+            await FileSystem.readAsStringAsync(fileUri, { encoding: FileSystem.EncodingType.Base64, position: 0, length: 12 })
+          );
+
+          if (looksLikeBackupStream(head)) {
+            return await importStreamingBackup(fileUri, password, t, options?.onProgress);
+          }
+
+          const fileContent = await FileSystem.readAsStringAsync(fileUri, { encoding: FileSystem.EncodingType.UTF8 });
+
+          let envelope: EncryptedEnvelope;
+          try {
+            envelope = JSON.parse(fileContent);
+          } catch {
+            return { success: false, error: t('settings.unknownBackupFile') };
+          }
+          if (envelope.version !== 2 || !envelope.iv || !envelope.data || !envelope.salt) {
+            return { success: false, error: t('settings.invalidBackupFile') };
+          }
+
+          let json: string;
+          try {
+            json = await decryptPayload(envelope, password);
+          } catch {
+            return {
+              success: false,
+              error: t('settings.wrongPasswordOrCorruptBackup')
+            };
+          }
+
+          const decodedPayload: unknown = JSON.parse(json);
+          if (!isBackupPayload(decodedPayload)) {
+            return { success: false, error: t('settings.corruptedBackup') };
+          }
+          const payload = decodedPayload;
+          const summary = await restoreAllData(payload);
+          return { success: true, summary: { ...summary, format: 'legacy' } };
         } catch {
-          return {
-            success: false,
-            error: t('settings.wrongPasswordOrCorruptBackup')
-          };
+          return { success: false, error: t('settings.importFailed') };
+        }
+      } finally {
+        release();
+      }
+    },
+    [t]
+  );
+
+  /**
+   * Import a database backup from an auto-backup folder and restore its
+   * referenced images from the sibling images directory.
+   */
+  const importFromBackupFolder = useCallback(
+    async (
+      password: string,
+      dbFileUri: string,
+      imagesFolderUri: string | null,
+      options?: { onProgress?: (processedBytes: number) => void }
+    ): Promise<ImportResult> => {
+      const release = acquireBackupLock();
+      if (!release) return { success: false, error: t('backup.exportBusy') };
+
+      const restored: Record<string, string> = Object.create(null);
+      const encryptedPaths: string[] = [];
+      let tempIndex = 0;
+
+      try {
+        const bytes = toByteArray(await FileSystem.readAsStringAsync(dbFileUri, { encoding: FileSystem.EncodingType.Base64 }));
+        const decodedHeader = decodeBackupStreamHeader(bytes.slice(0, BACKUP_HEADER_BYTES));
+        if (!decodedHeader.ok) return { success: false, error: t('settings.invalidBackupFile') };
+
+        // One PBKDF2 run for the database file and every image of the set.
+        const key = await deriveBackupStreamKey(crypto.subtle, password, decodedHeader.header);
+        const deviceKeyHex = await getDatabaseKey();
+        const currentSchemaVersion = await readCurrentSchemaVersion();
+        const tables: Record<string, Record<string, unknown>[]> = Object.create(null);
+        const imageRefs: { key: string; source: NonNullable<ImportIssue['source']>; location: string; id: string }[] = [];
+        const issues: ImportIssue[] = [];
+        let metaSeen = false;
+        let endSeen = false;
+
+        const restoreInlineImage = async (key: string, source: NonNullable<ImportIssue['source']>, location: string, base64: string) => {
+          const tempPath = `${FileSystem.cacheDirectory}revloguum-import-${tempIndex++}.jpg`;
+          try {
+            await FileSystem.writeAsStringAsync(tempPath, base64, { encoding: FileSystem.EncodingType.Base64 });
+            await validateImageFile(tempPath);
+            const encryptedPath = await encryptImage(tempPath, deviceKeyHex);
+            const previous = restored[key];
+            if (previous) {
+              const previousIndex = encryptedPaths.indexOf(previous);
+              if (previousIndex >= 0) encryptedPaths.splice(previousIndex, 1);
+              await deleteEncryptedImage(previous).catch(() => {});
+            }
+            restored[key] = encryptedPath;
+            encryptedPaths.push(encryptedPath);
+          } catch {
+            issues.push({ kind: 'image', source, location });
+          } finally {
+            await FileSystem.deleteAsync(tempPath, { idempotent: true }).catch(() => {});
+          }
+        };
+
+        const parser = new BackupRecordParser(async (record) => {
+          if (record.type === 'meta') {
+            metaSeen = true;
+            if (record.app !== BACKUP_RECORD_APP) throw new Error('Invalid backup record: unexpected app');
+            if (record.formatVersion > BACKUP_RECORD_FORMAT_VERSION) {
+              throw new BackupStreamError('version-unsupported');
+            }
+            if (isNewerBackupSchema(record.schemaVersion, currentSchemaVersion)) {
+              throw new BackupStreamError('version-unsupported');
+            }
+          } else {
+            if (!metaSeen) throw new Error('Invalid backup record: missing meta');
+            if (record.type === 'row') (tables[record.table] ??= []).push(record.row);
+            else if (record.type === 'image-ref') imageRefs.push(record);
+            else if (record.type === 'end') endSeen = true;
+            else if (record.type === 'image') await restoreInlineImage(record.key, record.source, record.location, record.data);
+          }
+        });
+
+        try {
+          await decryptBackupStream(crypto.subtle, createBytesBackupSource(bytes), { write: (chunk) => parser.write(chunk) }, password, {
+            key,
+            onProgress: (progress) => options?.onProgress?.(progress.processedBytes)
+          });
+          await parser.end();
+          if (!metaSeen || !endSeen) throw new Error('Incomplete backup');
+        } catch (error) {
+          await Promise.all(encryptedPaths.map((path) => deleteEncryptedImage(path).catch(() => {})));
+          if (error instanceof BackupStreamError && error.code === 'version-unsupported') {
+            return { success: false, error: t('settings.backupFromNewerVersion') };
+          }
+          return { success: false, error: t('settings.wrongPasswordOrCorruptBackup') };
         }
 
-        const decodedPayload: unknown = JSON.parse(json);
-        if (!isBackupPayload(decodedPayload)) {
-          return { success: false, error: t('settings.corruptedBackup') };
+        if (imageRefs.length > 0 && imagesFolderUri) {
+          const imagesFolder = createSafBackupFolder(imagesFolderUri);
+          const imageFiles = new Map((await imagesFolder.list()).map((file) => [file.name, file]));
+
+          for (const reference of imageRefs) {
+            const file = findBackupImageFile(imageFiles, reference.id);
+            if (!file) {
+              issues.push({ kind: 'image', source: reference.source, location: reference.location });
+              continue;
+            }
+
+            const tempPath = `${FileSystem.cacheDirectory}revloguum-import-${tempIndex++}.jpg`;
+            try {
+              const plaintext = await decryptBackupBytes(toByteArray(await imagesFolder.readBase64(file.uri)), key);
+              await FileSystem.writeAsStringAsync(tempPath, fromByteArray(plaintext), { encoding: FileSystem.EncodingType.Base64 });
+              await validateImageFile(tempPath);
+              const encryptedPath = await encryptImage(tempPath, deviceKeyHex);
+              const previous = restored[reference.key];
+              if (previous) {
+                const previousIndex = encryptedPaths.indexOf(previous);
+                if (previousIndex >= 0) encryptedPaths.splice(previousIndex, 1);
+                await deleteEncryptedImage(previous).catch(() => {});
+              }
+              restored[reference.key] = encryptedPath;
+              encryptedPaths.push(encryptedPath);
+            } catch {
+              issues.push({ kind: 'image', source: reference.source, location: reference.location });
+            } finally {
+              await FileSystem.deleteAsync(tempPath, { idempotent: true }).catch(() => {});
+            }
+          }
+        } else {
+          for (const reference of imageRefs) issues.push({ kind: 'image', source: reference.source, location: reference.location });
         }
 
-        const payload = decodedPayload;
-        const summary = await restoreAllData(payload);
-        return { success: true, summary };
+        for (const table of classifyBackupTables(Object.keys(tables)).unknown) {
+          issues.push({ kind: 'table', location: table });
+        }
+
+        const payload: BackupPayload = {
+          version: 7,
+          exportedAt: Date.now(),
+          vehicles: [],
+          serviceEntries: [],
+          fuelEntries: [],
+          vehicleCosts: []
+        };
+        for (const [table, rows] of Object.entries(tables)) {
+          const payloadKey = BACKUP_TABLE_PAYLOAD_KEYS[table];
+          if (payloadKey) (payload as unknown as Record<string, unknown[]>)[payloadKey] = rows;
+        }
+
+        try {
+          const summary = await restoreAllData(payload, {
+            restored,
+            encryptedPaths,
+            checkMissingImages: false
+          });
+          return { success: true, summary: { ...summary, format: 'streaming', issues: [...issues, ...summary.issues] } };
+        } catch {
+          return { success: false, error: t('settings.importFailed') };
+        }
       } catch {
+        await Promise.all(encryptedPaths.map((path) => deleteEncryptedImage(path).catch(() => {})));
         return { success: false, error: t('settings.importFailed') };
+      } finally {
+        release();
       }
     },
     [t]
@@ -911,33 +1285,45 @@ export function useExport() {
 
   /** Wipe all user data without touching the DB file or encryption key. */
   const clearAllData = useCallback(async (): Promise<ClearAllDataResult> => {
+    const release = acquireBackupLock();
+    if (!release) return { success: false, error: t('backup.exportBusy') };
+
     try {
-      const db = await getDatabase();
-      await db.withTransactionAsync(async () => {
-        await db.runAsync('DELETE FROM document_pages;');
-        await db.runAsync('DELETE FROM documents;');
-        await db.runAsync('DELETE FROM service_entries;');
-        await db.runAsync('DELETE FROM fuel_entries;');
-        await db.runAsync('DELETE FROM open_fuel_receipts;');
-        await db.runAsync('DELETE FROM km_updates;');
-        await db.runAsync('DELETE FROM vehicle_costs;');
-        await db.runAsync('DELETE FROM vehicles;');
-        await db.runAsync('DELETE FROM service_types WHERE is_system = 0;');
-        await db.runAsync('DELETE FROM payment_types WHERE is_system = 0;');
-      });
-      for (const directory of ['revloguum_images/', 'Revloguum_images/']) {
-        const imageDirectory = FileSystem.documentDirectory + directory;
-        const info = await FileSystem.getInfoAsync(imageDirectory);
-        if (info.exists) {
-          await FileSystem.deleteAsync(imageDirectory, { idempotent: true });
+      try {
+        const db = await getDatabase();
+        await db.withTransactionAsync(async () => {
+          await db.runAsync('DELETE FROM document_pages;');
+          await db.runAsync('DELETE FROM documents;');
+          await db.runAsync('DELETE FROM service_entries;');
+          await db.runAsync('DELETE FROM fuel_entries;');
+          await db.runAsync('DELETE FROM open_fuel_receipts;');
+          await db.runAsync('DELETE FROM km_updates;');
+          await db.runAsync('DELETE FROM vehicle_costs;');
+          await db.runAsync('DELETE FROM vehicles;');
+          await db.runAsync('DELETE FROM service_types WHERE is_system = 0;');
+          await db.runAsync('DELETE FROM payment_types WHERE is_system = 0;');
+        });
+        for (const directory of ['revloguum_images/', 'Revloguum_images/']) {
+          const imageDirectory = FileSystem.documentDirectory + directory;
+          const info = await FileSystem.getInfoAsync(imageDirectory);
+          if (info.exists) {
+            await FileSystem.deleteAsync(imageDirectory, { idempotent: true });
+          }
         }
+        cancelScheduledAutoBackup();
+        const autoBackupRepo = new SecureStoreAutoBackupRepo();
+        await autoBackupRepo.saveSettings(defaultAutoBackupSettings());
+        await autoBackupRepo.clearPassword();
+        await cleanupDecryptedPreviews();
+        await syncOpenFuelReceiptNotifications();
+        return { success: true };
+      } catch {
+        return { success: false, error: t('settings.deleteAllFailed') };
       }
-      await syncOpenFuelReceiptNotifications();
-      return { success: true };
-    } catch {
-      return { success: false, error: t('settings.deleteAllFailed') };
+    } finally {
+      release();
     }
   }, [t]);
 
-  return { exportDatabase, shareExportFile, importDatabase, clearAllData };
+  return { exportDatabase, shareExportFile, saveExportFileToFolder, importDatabase, importFromBackupFolder, clearAllData };
 }

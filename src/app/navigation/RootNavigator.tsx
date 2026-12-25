@@ -24,6 +24,7 @@ import VehicleCostsScreen from '@/screens/Vehicles/VehicleCostsScreen';
 import ExportPdfScreen from '@/screens/Settings/ExportPdfScreen';
 import NotificationSettingsScreen from '@/screens/Settings/NotificationSettingsScreen';
 import FuelSettingsScreen from '@/screens/Settings/FuelSettingsScreen';
+import BackupSettingsScreen from '@/screens/Settings/BackupSettingsScreen';
 import OpenFuelReceiptsScreen from '@/screens/Fuel/OpenFuelReceiptsScreen';
 import VehicleManagementScreen from '@/screens/Vehicles/VehicleManagementScreen';
 import VehicleServiceIntervalsScreen from '@/screens/Vehicles/VehicleServiceIntervalsScreen';
@@ -109,6 +110,7 @@ export default function RootNavigator() {
       <Stack.Screen name="ExportPdf" component={ExportPdfScreen} />
       <Stack.Screen name="NotificationSettings" component={NotificationSettingsScreen} />
       <Stack.Screen name="FuelSettings" component={FuelSettingsScreen} />
+      <Stack.Screen name="BackupSettings" component={BackupSettingsScreen} />
       <Stack.Screen name="OpenFuelReceipts" component={OpenFuelReceiptsScreen} />
     </Stack.Navigator>
   );
