@@ -411,7 +411,9 @@
     "gapDays_other": "{{count}} days",
     "deleteTitle": "Delete entry?",
     "deleteGroupTitle": "Delete service group?",
-    "deleteGroupHint": "All services of this workshop visit will be removed."
+    "deleteGroupHint": "All services of this workshop visit will be removed.",
+    "implausibleTitle": "Implausible odometer reading",
+    "implausibleMessage": "This entry shows {{km}}, but the newer entry from {{date}} has {{newerKm}}. Please check the date or odometer reading."
   },
   "entryDetail": {
     "service": "Service",

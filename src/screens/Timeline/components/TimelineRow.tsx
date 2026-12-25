@@ -21,6 +21,10 @@ export interface TimelineRowData {
   yearChange: boolean;
   gapLabel: string | null;
   implausible: boolean;
+  /** Newer odometer reading used for the implausibility comparison. */
+  implausibleReferenceKm: number | null;
+  /** Date of that newer odometer reading. */
+  implausibleReferenceDateTs: number | null;
   repeatDate: boolean;
   groupId: string | null;
 }

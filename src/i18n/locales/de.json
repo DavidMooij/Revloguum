@@ -411,7 +411,9 @@
     "gapDays_other": "{{count}} Tage",
     "deleteTitle": "Eintrag löschen?",
     "deleteGroupTitle": "Service-Gruppe löschen?",
-    "deleteGroupHint": "Alle Services dieses Werkstattbesuchs werden entfernt."
+    "deleteGroupHint": "Alle Services dieses Werkstattbesuchs werden entfernt.",
+    "implausibleTitle": "Unplausibler Kilometerstand",
+    "implausibleMessage": "Dieser Eintrag zeigt {{km}}, der neuere Eintrag vom {{date}} hat aber {{newerKm}}. Bitte prüfe Datum oder Kilometerstand."
   },
   "entryDetail": {
     "service": "Service",

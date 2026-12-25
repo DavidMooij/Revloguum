@@ -42,7 +42,7 @@ import { SQLiteKmUpdateRepo } from '../../data/repositories/SQLiteKmUpdateRepo';
 import { SQLiteVehicleCostRepo } from '../../data/repositories/SQLiteVehicleCostRepo';
 import { pickBestUnpaidDueForPayment } from '../../domain/services/paymentDue';
 import { deleteEncryptedImage, encryptImagePaths } from '../../security/imageEncryption';
-import { dateRangeFromPreset, type DateRangePreset } from '../../utils/date';
+import { dateRangeFromPreset, formatDate, type DateRangePreset } from '../../utils/date';
 import { formatCost, formatOdometer, formatVehicleName } from '../../utils/format';
 import { haptic } from '../../utils/haptics';
 import ScreenHeader from '../components/ScreenHeader';
@@ -133,6 +133,7 @@ export default function TimelineScreen({ route, navigation }: Props) {
   const [filters, setFilters] = useState<TimelineFilters>(DEFAULT_TIMELINE_FILTERS);
   const [filterVisible, setFilterVisible] = useState(false);
   const [actionTarget, setActionTarget] = useState<RowTarget | null>(null);
+  const [implausibleTarget, setImplausibleTarget] = useState<TimelineRowData | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<RowTarget | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [editingFuel, setEditingFuel] = useState<FuelEntry | null>(null);
@@ -199,6 +200,7 @@ export default function TimelineScreen({ route, navigation }: Props) {
 
   const prepared = useMemo<TimelineRowData[]>(() => {
     let lastKm: number | null = null;
+    let lastKmDateTs: number | null = null;
     let previous: TimelineItem | null = null;
 
     return items.map((item, index) => {
@@ -219,7 +221,12 @@ export default function TimelineScreen({ route, navigation }: Props) {
       }
 
       const implausible = item.odometerKm !== null && lastKm !== null && item.odometerKm > lastKm;
-      if (item.odometerKm !== null) lastKm = item.odometerKm;
+      const implausibleReferenceKm = implausible ? lastKm : null;
+      const implausibleReferenceDateTs = implausible ? lastKmDateTs : null;
+      if (item.odometerKm !== null) {
+        lastKm = item.odometerKm;
+        lastKmDateTs = item.dateTs;
+      }
 
       const row: TimelineRowData = {
         key: item.key,
@@ -236,6 +243,8 @@ export default function TimelineScreen({ route, navigation }: Props) {
         yearChange,
         gapLabel,
         implausible,
+        implausibleReferenceKm,
+        implausibleReferenceDateTs,
         repeatDate: previous !== null && isSameCalendarDay(previous.dateTs, item.dateTs),
         groupId: item.groupId
       };
@@ -514,7 +523,14 @@ export default function TimelineScreen({ route, navigation }: Props) {
           data={prepared}
           keyExtractor={(item) => item.key}
           renderItem={({ item }) => (
-            <TimelineRow item={item} onPress={() => void openEntry(item)} onLongPress={() => setActionTarget(item)} />
+            <TimelineRow
+              item={item}
+              onPress={() => {
+                if (item.implausible) setImplausibleTarget(item);
+                else void openEntry(item);
+              }}
+              onLongPress={() => setActionTarget(item)}
+            />
           )}
           onEndReached={loadMore}
           onEndReachedThreshold={0.4}
@@ -593,6 +609,33 @@ export default function TimelineScreen({ route, navigation }: Props) {
           setFilters(next);
           setFilterVisible(false);
         }}
+      />
+
+      <AlertModal
+        visible={implausibleTarget !== null}
+        onClose={() => setImplausibleTarget(null)}
+        icon="exclamation-triangle"
+        iconColor={colors.dangerText}
+        title={t('timeline.implausibleTitle')}
+        message={
+          implausibleTarget?.odometerKm != null && implausibleTarget.implausibleReferenceKm != null
+            ? t('timeline.implausibleMessage', {
+                km: formatOdometer(implausibleTarget.odometerKm),
+                newerKm: formatOdometer(implausibleTarget.implausibleReferenceKm),
+                date: formatDate(implausibleTarget.implausibleReferenceDateTs ?? implausibleTarget.dateTs)
+              })
+            : ''
+        }
+        actions={[
+          {
+            label: t('common.edit'),
+            variant: 'primary',
+            onPress: () => {
+              if (implausibleTarget) void openEntry(implausibleTarget);
+            }
+          },
+          { label: t('common.ok'), variant: 'secondary', onPress: () => {} }
+        ]}
       />
 
       <AlertModal

@@ -150,7 +150,7 @@ Revloguum targets people who manage one or more vehicles and want to document se
 3. Each entry shows the date, the km reading (or "km –"), a type icon and a short info. Entries without a km reading use a hollow marker, implausible km jumps are marked in red.
 4. Month separators and distance labels between km entries structure the list.
 5. The user searches by title, notes or amounts, or opens the filter sheet to choose types, hide entries without km, or limit the date range. Active filters are shown as chips.
-6. Scrolling loads further entries. Tapping an entry opens it for editing: services in the detail screen, fuel, costs and odometer readings in their edit sheet directly above the timeline. Long-pressing offers edit and delete.
+6. Scrolling loads further entries. Tapping an entry opens it for editing: services in the detail screen, fuel, costs and odometer readings in their edit sheet directly above the timeline. For entries marked as implausible, tapping first opens an explanation dialog showing the conflicting newer odometer value/date with an edit action. Long-pressing offers edit and delete.
 7. After editing or deleting, the timeline refreshes; closing a sheet returns to the timeline.
 
 **Edge cases:**
