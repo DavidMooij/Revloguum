@@ -105,7 +105,7 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
     <FeedbackContext.Provider value={{ showToast, showCelebration }}>
       {children}
 
-      <View style={[styles.toastHost, { bottom: insets.bottom + 20 }]} pointerEvents="box-none">
+      <View style={[styles.toastHost, { top: insets.top + 8 }]} pointerEvents="box-none">
         {toasts.map((item, index) => (
           <Toast key={item.id} item={item} index={index} onDismiss={dismissToast} />
         ))}

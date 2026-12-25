@@ -46,7 +46,7 @@ interface Props {
 export default function Toast({ item, index, onDismiss }: Props) {
   const v = VARIANT_STYLE[item.variant];
 
-  const translateY = useSharedValue(40);
+  const translateY = useSharedValue(-40);
   const opacity = useSharedValue(0);
   const translateX = useSharedValue(0);
   const progress = useSharedValue(1);
@@ -68,7 +68,7 @@ export default function Toast({ item, index, onDismiss }: Props) {
   const close = () => {
     translateX.value = withTiming(0);
     opacity.value = withTiming(0, { duration: 150 });
-    translateY.value = withTiming(20, { duration: 150 }, (finished) => {
+    translateY.value = withTiming(-20, { duration: 150 }, (finished) => {
       if (finished) runOnJS(onDismiss)(item.id);
     });
   };
@@ -90,7 +90,7 @@ export default function Toast({ item, index, onDismiss }: Props) {
     });
 
   const containerStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: translateY.value - index * 6 }, { translateX: translateX.value }, { scale: 1 - index * 0.04 }],
+    transform: [{ translateY: translateY.value + index * 6 }, { translateX: translateX.value }, { scale: 1 - index * 0.04 }],
     opacity: opacity.value
   }));
 
@@ -120,7 +120,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: spacing.lg,
     right: spacing.lg,
-    bottom: 0,
+    top: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
