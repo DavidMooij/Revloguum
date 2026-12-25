@@ -169,7 +169,7 @@ Revloguum targets people who manage one or more vehicles and want to document se
 2. After each photo, a preview offers Retake, Another photo, and Done. A receipt contains one to five photos; Another photo disappears on the fifth photo.
 3. Done creates an open receipt without requiring a fuel form and confirms it with a short toast. Cancelling with photos asks for discard confirmation; cancelling without a photo creates nothing.
 4. If camera permission is denied after a Dashboard action, the normal quick-fuel form is intended to open with a short explanation. The optional cold-start camera instead returns silently to the Dashboard.
-5. Fuel settings can enable the camera only for a cold app start, configure tap/hold actions, reminders, and a retention period of 1, 7, 30, or 90 days, or no automatic deletion. Defaults are tap for camera, hold for form, cold-start camera off, reminders on after three hours, and 90-day retention.
+5. Fuel settings can enable the camera only for a cold app start, configure tap/hold actions, and choose a retention period of 1, 7, 30, or 90 days, or no automatic deletion. Defaults are tap for camera, hold for form, cold-start camera off, and 90-day retention. Open-receipt reminders are configured under Settings → Notifications (default on after three hours).
 
 **Completion flow:**
 
