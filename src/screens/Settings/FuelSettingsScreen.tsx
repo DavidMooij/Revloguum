@@ -173,7 +173,6 @@ export default function FuelSettingsScreen() {
                   </TouchableOpacity>
                 </View>
               )}
-              <Text style={styles.quietHours}>{t('fuelSettings.quietHoursHint')}</Text>
             </View>
           ) : null}
         </View>
@@ -296,7 +295,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     marginTop: spacing.sm
   },
-  quietHours: { ...typography.bodySmall, color: colors.text2, lineHeight: 18, marginTop: spacing.md },
   retentionValue: { ...typography.body, color: colors.text1, marginBottom: spacing.md },
   backupNote: {
     flexDirection: 'row',

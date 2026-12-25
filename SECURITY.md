@@ -67,7 +67,7 @@ These descriptions have not been independently audited and must not be treated a
 
 ### Local Notifications
 
-Reminder content is intended to be generated locally from vehicle, service, payment, and open-fuel-receipt data. Notifications are scheduled through the operating system. The source code is intended to combine open-receipt reminders, apply quiet hours, and not request notification permission on their behalf. Notification previews may expose their text on a lock screen according to the user's system settings.
+Reminder content is intended to be generated locally from vehicle, service, payment, and open-fuel-receipt data. Notifications are scheduled through the operating system. The source code is intended to combine open-receipt reminders at identical trigger times and not request notification permission on their behalf. Notification previews may expose their text on a lock screen according to the user's system settings.
 
 ## Plaintext Boundaries
 
@@ -143,7 +143,7 @@ Security-sensitive releases should manually verify:
 10. Restore an older backup containing purchase-category costs and verify the same migration, then export and restore the resulting backup.
 11. Restore a valid backup with one missing or unreadable image and one invalid optional note; verify other records import, skipped items are reported with locations, and malformed core records still leave the database unchanged.
 12. Interrupt capture before and after the receipt insert, remove one photo from a multi-photo receipt, and restart; verify orphan/missing-file cleanup preserves every referenced vehicle, service, cost, and document image. Repeat retention checks for 1/7/30/90 days and never.
-13. Verify open receipts are absent from backups/PDFs and survive importing a backup with the same vehicle ID. Test combined reminders, quiet hours, one follow-up, denied permissions, warm/cold notification taps, and cancellation after completion/discard.
+13. Verify open receipts are absent from backups/PDFs and survive importing a backup with the same vehicle ID. Test combined reminders at identical trigger times, separate notifications at different trigger times, one follow-up, denied permissions, warm/cold notification taps, and cancellation after completion/discard.
 14. Run a manual export and an automatic folder backup, verify the stored image files and manifest can restore on the same and a fresh device, test a wrong password, interrupt and rerun, and confirm rotation keeps the old backup until the new one is verified.
 
 The repository currently has limited automated tests for backup primitives, but no automated security test suite covering the checks above. TypeScript compilation and unit tests do not replace these device checks or an independent security review.

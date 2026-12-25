@@ -873,7 +873,6 @@
     "increase": "increase",
     "decrease": "decrease",
     "hoursRangeHint": "1 to 168 hours (7 days)",
-    "quietHoursHint": "Between 22:00 and 08:00, reminders move to 08:00 in the morning. Reminders are skipped silently if permission is missing.",
     "retentionSection": "RETENTION",
     "retention": "DELETE OPEN RECEIPTS AFTER",
     "retentionDays_one": "{{count}} day",

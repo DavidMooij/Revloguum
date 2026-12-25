@@ -874,7 +874,6 @@
     "increase": "erhöhen",
     "decrease": "verringern",
     "hoursRangeHint": "1 bis 168 Stunden (7 Tage)",
-    "quietHoursHint": "Zwischen 22 und 8 Uhr wird die Erinnerung auf 8 Uhr morgens verschoben. Bei verweigerter Berechtigung wird still übersprungen.",
     "retentionSection": "AUFBEWAHRUNG",
     "retention": "OFFENE BELEGE LÖSCHEN NACH",
     "retentionDays_one": "{{count}} Tag",

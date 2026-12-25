@@ -73,7 +73,7 @@ async function syncOpenFuelReceiptNotificationsInternal(): Promise<void> {
     for (const event of events) {
       const identifier = await Notifications.scheduleNotificationAsync({
         content: {
-          title: i18n.t('fuelReceipts.notificationTitle', { count: receipts.length }),
+          title: i18n.t('fuelReceipts.notificationTitle', { count: event.receiptIds.length }),
           body: i18n.t('fuelReceipts.notificationBody'),
           sound: true,
           data: {

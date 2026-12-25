@@ -6,17 +6,6 @@ export interface FuelReceiptReminderEvent {
   receiptIds: string[];
 }
 
-export function outsideQuietHours(timestamp: number): number {
-  const date = new Date(timestamp);
-  if (date.getHours() >= 22) {
-    date.setDate(date.getDate() + 1);
-    date.setHours(8, 0, 0, 0);
-  } else if (date.getHours() < 8) {
-    date.setHours(8, 0, 0, 0);
-  }
-  return date.getTime();
-}
-
 export function reminderTimesForReceipt(receipt: Pick<OpenFuelReceipt, 'capturedAt'>, settings: FuelSettings): [number, number] {
   let primary: Date;
 
@@ -31,12 +20,10 @@ export function reminderTimesForReceipt(receipt: Pick<OpenFuelReceipt, 'captured
 
   const followUp = new Date(primary.getTime());
   followUp.setDate(followUp.getDate() + 1);
-  const primaryTs = outsideQuietHours(primary.getTime());
-  const followUpTs = outsideQuietHours(followUp.getTime());
-  return [primaryTs, followUpTs];
+  return [primary.getTime(), followUp.getTime()];
 }
 
-/** One combined notification per distinct trigger time, covering every open receipt. */
+/** One notification per distinct trigger time, covering the receipts due at that time. */
 export function upcomingReceiptReminderEvents(
   receipts: OpenFuelReceipt[],
   settings: FuelSettings,

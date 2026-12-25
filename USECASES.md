@@ -181,7 +181,7 @@ Revloguum targets people who manage one or more vehicles and want to document se
 
 **Reminders and exports:**
 
-- Open receipts are intended to be grouped by trigger time into one combined local notification per trigger time, not one notification per receipt. The first reminder follows the configured delay or daily time; an ignored first reminder has one scheduled follow-up, also adjusted out of quiet hours. Times from 22:00 until before 08:00 are moved to 08:00.
+- Open receipts are intended to be grouped by trigger time into one combined local notification per trigger time, not one notification per receipt. Receipts with different trigger times can produce separate notifications. The first reminder follows the configured delay or daily time, including times at night; a follow-up reminder is scheduled one day later. If the first reminder is ignored, the follow-up remains scheduled; tapping it marks the receipt as opened and removes its remaining reminders.
 - Receipt reminders are intended not to request notification permission themselves and to be skipped if it is missing. Tapping a notification opens one receipt directly or the combined overview.
 - Open receipts are intentionally short-lived and are not intended to be included in backups or PDF exports. Complete them as regular fuel entries before exporting if their details should be retained. Regular fuel entries do not support attached photos.
 
