@@ -24,9 +24,10 @@
 ## Validation
 
 - Run `./node_modules/.bin/tsc --noEmit --pretty false` after TypeScript changes.
+- Run `npm test` (Node.js 22 or newer) after logic, repository, or domain changes.
 - Parse both locale JSON files after translation changes.
 - Run `git diff --check` before finishing.
-- There is currently no automated test suite. State which behavior was validated and which device flows still require manual testing.
+- State which behavior was validated and which device flows still require manual testing.
 
 ## Detailed Guidance
 
