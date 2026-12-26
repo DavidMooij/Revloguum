@@ -77,6 +77,12 @@ Project coding-agent rules are in [.github/copilot-instructions.md](.github/copi
 Run before submitting a pull request:
 
 ```bash
+npm run release:check
+```
+
+The release check runs the unit tests, TypeScript check, locale parity and placeholder check, Markdown/image link verification, version metadata checks, screenshot metadata/wordlist checks, gitleaks (when installed), dependency audit summary, and whitespace check. The individual commands are still available:
+
+```bash
 npm test
 ./node_modules/.bin/tsc --noEmit --pretty false
 node -e "JSON.parse(require('fs').readFileSync('src/i18n/locales/en.json','utf8')); JSON.parse(require('fs').readFileSync('src/i18n/locales/de.json','utf8'))"

@@ -46,6 +46,7 @@
     { "action": "shell", "resource": "git ls-files *", "effect": "allow" },
     { "action": "shell", "resource": "git check-ignore *", "effect": "allow" },
     { "action": "shell", "resource": "npm test *", "effect": "allow" },
+    { "action": "shell", "resource": "npm run release:check *", "effect": "allow" },
     { "action": "shell", "resource": "./node_modules/.bin/tsc *", "effect": "allow" },
     { "action": "shell", "resource": "ls *", "effect": "allow" },
     { "action": "shell", "resource": "find *", "effect": "allow" },
@@ -59,6 +60,10 @@
     { "action": "shell", "resource": "sort *", "effect": "allow" },
     { "action": "shell", "resource": "file *", "effect": "allow" },
 
+    { "action": "edit", "resource": "opencode.json", "effect": "deny" },
+    { "action": "edit", "resource": "opencode.jsonc", "effect": "deny" },
+    { "action": "edit", "resource": ".opencode/opencode.json", "effect": "deny" },
+    { "action": "edit", "resource": ".opencode/opencode.jsonc", "effect": "deny" },
     { "action": "edit", "resource": "android/*", "effect": "deny" },
     { "action": "edit", "resource": "ios/*", "effect": "deny" },
     { "action": "edit", "resource": ".expo/*", "effect": "deny" },

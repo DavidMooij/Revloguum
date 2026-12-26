@@ -495,7 +495,6 @@
     "deleteEntry": "Delete entry?",
     "gasPriceChart": "GAS PRICE",
     "consumptionChart": "CONSUMPTION",
-    "notEnoughData": "Not enough data",
     "all": "All",
     "searchPlaceholder": "Search notes or costs…",
     "entryType": "ENTRY TYPE",

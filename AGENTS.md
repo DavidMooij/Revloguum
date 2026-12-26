@@ -17,6 +17,7 @@
 - Do not run `expo run:android`, `expo run:ios`, `expo prebuild`, `expo export`, Gradle (`gradlew`/`gradle`), Xcode, or EAS/native builds.
 - Do not install, update, upgrade, or remove dependencies (`npm install`, `npm ci`, `npm update`, `npm audit fix`, etc.).
 - Do not run destructive Git or filesystem commands (`git push`, `git reset --hard`, `git clean`, `rm -rf`, etc.).
+- Do not edit `opencode.json`, `opencode.jsonc`, `.opencode/opencode.json`, or `.opencode/opencode.jsonc` unless the user explicitly asks.
 - Do not edit generated/ignored directories: `android/`, `ios/`, `.expo/`, `node_modules/`, `modules/backup-service/android/build/`, `modules/backup-service/android/.gradle/`.
 
 If a task seems to require one of these, stop and ask the user.
@@ -26,6 +27,12 @@ If a task seems to require one of these, stop and ask the user.
 Run these after changes where applicable:
 
 ```bash
+npm run release:check
+```
+
+Or individually:
+
+```bash
 npm test
 ./node_modules/.bin/tsc --noEmit --pretty false
 node -e "JSON.parse(require('fs').readFileSync('src/i18n/locales/en.json','utf8')); JSON.parse(require('fs').readFileSync('src/i18n/locales/de.json','utf8'))"
@@ -33,6 +40,7 @@ git diff --check
 ```
 
 - Automated tests require Node.js 22 or newer.
+- `npm run release:check` also checks version metadata, locale parity, local Markdown/image links, tracked artifacts, the screenshot wordlist, screenshot metadata, gitleaks (if installed), dependency audit summary, and whitespace.
 - State clearly which checks were run and which device flows remain untested. Never imply that TypeScript compilation or unit tests replace on-device testing.
 - Do not run native builds, `adb`, or device commands just to validate a change unless the user explicitly asks.
 

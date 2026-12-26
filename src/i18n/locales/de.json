@@ -512,6 +512,8 @@
     "priceDisplay": "CHF {{price}}",
     "totalEq": "= CHF {{total}}",
     "resetDefault": "{{liters}} L ↺",
+    "invalidOdometerTitle": "Ungültiger Kilometerstand",
+    "invalidOdometerMessage": "Der Kilometerstand muss mindestens {{km}} km betragen.",
     "pricePerLiterEq": "≈ {{price}} CHF/L"
   },
   "kmUpdate": {
@@ -581,9 +583,7 @@
       "gear": "Ausrüstung",
       "maintenance": "Wartung",
       "other": "Sonstiges"
-    },
-    "invalidOdometerTitle": "Ungültiger Kilometerstand",
-    "invalidOdometerMessage": "Der Kilometerstand muss mindestens {{km}} km betragen."
+    }
   },
   "stats": {
     "title": "Statistiken",
@@ -679,8 +679,6 @@
     "importFailed": "Import fehlgeschlagen",
     "exportImportTitle": "Revloguum",
     "exportChoiceTitle": "Exportieren",
-    "exportEncryptedBtn": "Verschlüsselt",
-    "exportUnencryptedBtn": "Unverschlüsselt",
     "exportKeyTitle": "Encryption Key",
     "exportKeyMessage": "Speichere diesen Schlüssel in deinem Passwort-Manager.\n\nDu brauchst ihn, um dieses Backup auf einem anderen Gerät zu importieren.",
     "exportKeyUnderstood": "Verstanden",

@@ -1,0 +1,12 @@
+# Project-specific terms that should not appear in tracked text files.
+# One term per line; lines starting with # are ignored.
+RECORD_AUDIO
+SamsungCaptureInfo
+CP2A.
+/data/sec/photoeditor
+OriginalPath
+ImageUniqueID
+GPSLatitude
+GPSLongitude
+DateTimeOriginal
+Display P3 Gamut with sRGB Transfer

@@ -52,7 +52,8 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
-    "test": "node --import ./tests/register-ts-resolve.mjs --test tests/*.test.ts"
+    "test": "node --import ./tests/register-ts-resolve.mjs --test tests/*.test.ts",
+    "release:check": "node scripts/release-check.mjs"
   },
   "knip": {
     "ignoreDependencies": [
