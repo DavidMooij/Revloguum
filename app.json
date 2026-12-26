@@ -16,7 +16,8 @@
         "backgroundColor": "#000000"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.veruum.Revloguum"
+      "package": "com.veruum.Revloguum",
+      "versionCode": 2
     },
     "web": {
       "favicon": "./assets/image.png"
