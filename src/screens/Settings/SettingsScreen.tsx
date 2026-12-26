@@ -449,10 +449,10 @@ const baseStyles = StyleSheet.create({
     width: '90%'
   },
   deleteCode: {
-    fontSize: typeScale.titleMedium,
+    fontSize: typeScale.bodyLarge,
     fontFamily: 'monospace',
     color: colors.dangerText,
     fontWeight: '700',
-    letterSpacing: 3
+    letterSpacing: 1
   }
 });

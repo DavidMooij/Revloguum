@@ -23,7 +23,7 @@ import { migrateLegacyPurchaseCostsInTransaction } from '../data/db/migrations/v
 import { formatDate, todayTs } from '../utils/date';
 import { recalculateVehicleOdometer } from '../utils/updateVehicleOdometer';
 import { decryptImage, deleteEncryptedImage, encryptImage } from '@/security/imageEncryption';
-import { syncOpenFuelReceiptNotifications } from '@/notifications/syncOpenFuelReceiptNotifications';
+import { syncNotifications } from '@/notifications/syncNotifications';
 import { fromByteArray, toByteArray } from 'react-native-quick-base64';
 import type { TFunction } from 'i18next';
 import { getDatabaseKey } from '@/security/keyManager';
@@ -37,7 +37,7 @@ import {
   looksLikeBackupStream,
   type BackupStreamWriter
 } from '@/domain/services/backupStreamFormat';
-import { clearBackupRunStatus, markBackupRunRunning } from '@/data/backupRunStatus';
+import { clearBackupRunStatus, markBackupRunRunning, readBackupRunStatus } from '@/data/backupRunStatus';
 import { acquireBackupLock } from '@/data/backupLock';
 import {
   BACKUP_RECORD_APP,
@@ -53,8 +53,11 @@ import { createBackupFileWriter, createBytesBackupSource, createFileBackupSource
 import { createSafBackupFolder, type BackupFolderFile } from '@/data/backupFolder';
 import { SecureStoreAutoBackupRepo } from '@/data/repositories/SecureStoreAutoBackupRepo';
 import { defaultAutoBackupSettings } from '@/domain/entities/AutoBackupSettings';
+import { defaultFuelSettings } from '@/domain/entities/FuelSettings';
+import { SecureStoreFuelSettingsRepo } from '@/data/repositories/SecureStoreFuelSettingsRepo';
 import { cancelScheduledAutoBackup } from '@/data/autoBackupScheduler';
 import { cleanupDecryptedPreviews } from '@/security/cleanupPreviewCache';
+import { useAppStore } from '@/store/appStore';
 
 export type ExportResult = { success: true; fileUri: string } | { success: false; error: string; cancelled?: true };
 
@@ -1302,6 +1305,7 @@ export function useExport() {
           await db.runAsync('DELETE FROM vehicles;');
           await db.runAsync('DELETE FROM service_types WHERE is_system = 0;');
           await db.runAsync('DELETE FROM payment_types WHERE is_system = 0;');
+          await db.runAsync('DELETE FROM notification_settings;');
         });
         for (const directory of ['revloguum_images/', 'Revloguum_images/']) {
           const imageDirectory = FileSystem.documentDirectory + directory;
@@ -1310,12 +1314,38 @@ export function useExport() {
             await FileSystem.deleteAsync(imageDirectory, { idempotent: true });
           }
         }
+
+        const previousRunStatus = await readBackupRunStatus().catch(() => null);
+        if (previousRunStatus?.tempUri) {
+          await FileSystem.deleteAsync(previousRunStatus.tempUri, { idempotent: true }).catch(() => {});
+        }
+        await clearBackupRunStatus();
+
+        const cacheDirectory = FileSystem.cacheDirectory;
+        if (cacheDirectory) {
+          const cachePrefixes = ['Revloguum_backup_', 'revloguum-export-'];
+          const cacheNames = await FileSystem.readDirectoryAsync(cacheDirectory).catch(() => []);
+          await Promise.all(
+            cacheNames
+              .filter((name) => cachePrefixes.some((prefix) => name.startsWith(prefix)))
+              .map((name) => FileSystem.deleteAsync(`${cacheDirectory}${name}`, { idempotent: true }).catch(() => {}))
+          );
+        }
+
         cancelScheduledAutoBackup();
         const autoBackupRepo = new SecureStoreAutoBackupRepo();
         await autoBackupRepo.saveSettings(defaultAutoBackupSettings());
         await autoBackupRepo.clearPassword();
+
+        const fuelSettingsRepo = new SecureStoreFuelSettingsRepo();
+        await fuelSettingsRepo.save(defaultFuelSettings());
+        useAppStore.getState().setFuelSettings(defaultFuelSettings());
+        await useAppStore.getState().setReadabilityMode(false);
+        useAppStore.getState().setVehicles([]);
+
         await cleanupDecryptedPreviews();
-        await syncOpenFuelReceiptNotifications();
+        await syncNotifications();
+        cancelScheduledAutoBackup();
         return { success: true };
       } catch {
         return { success: false, error: t('settings.deleteAllFailed') };

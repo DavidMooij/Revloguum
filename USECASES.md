@@ -818,9 +818,10 @@ In Settings the user can see that local data and images are stored protected, th
 
 1. The user enters the correct confirmation code.
 2. They confirm deletion.
-3. Vehicles, histories, manual odometer readings, custom types, intervals, documents and associated image files are removed. Auto-backup settings and the stored auto-backup password are intended to be cleared as well.
-4. The vehicle selection is cleared.
-5. The app then shows the empty state without vehicles.
+3. Vehicles, histories, manual odometer readings, custom types, intervals, documents and associated image files are removed. Auto-backup settings, the stored auto-backup password, notification settings, fuel settings and the Clear View preference are intended to be reset or cleared as well.
+4. Temporary backup/PDF cache artifacts and interrupted backup status are intended to be removed. Backups in a user-selected backup folder are not deleted.
+5. The vehicle selection is cleared.
+6. The app then shows the empty state without vehicles.
 
 **Abort:** Closing the dialog or entering an incorrect code leaves all data unchanged.
 
