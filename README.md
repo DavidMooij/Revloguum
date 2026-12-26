@@ -97,16 +97,14 @@ The complete functional behavior and known calculation limits are documented in 
 
 The roadmap reflects current priorities and may change as implementation and testing progress.
 
-### v3.0: quick capture
+### v3.0 exploration
 
 - **One camera route, many doors:** Open fuel-receipt capture from an app icon shortcut, a Quick Settings tile, or a home screen widget through the same deep link.
-
-### v4.0 exploration
-
 - **Cloud sync between devices:** Research whether Revloguum should expand beyond its local-only model to support optional cross-device sync, and evaluate whether a useful approach can meet appropriate privacy and security standards.
 - **Connected vehicles:** Explore how Revloguum could connect to vehicles through CAN bus, OBD-II, manufacturer interfaces, or other suitable protocols, and discover which useful integrations are technically feasible, safe, and legally viable.
 - **OCR at the pump:** Explore on-device recognition that reads the odometer from a photo first and later the pump display (litres, price) to prefill the fuel form. Recognized values stay editable and are confirmed by the user.
 - **Detailed tyre analysis:** Explore a dedicated tyre model with tyre sets, position, season, tread depth, age and cost instead of deriving everything from "tyre change" service entries.
+- **Units and currencies:** Explore kilometres/miles and currency preferences without silently relabelling stored values; define whether values are converted or only displayed differently.
 - **Performance improvements (optional):** Consider faster image loading and reducing delays when opening the app or individual records.
 
 ## Privacy and Security
