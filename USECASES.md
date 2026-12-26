@@ -148,7 +148,7 @@ Revloguum targets people who manage one or more vehicles and want to document se
 1. The user opens the timeline from the garage vehicle card or the vehicle detail page.
 2. All fuel entries, service entries, booked costs and manual odometer readings of the vehicle are merged into one chronological list, newest first; equal dates are ordered by odometer descending. Services recorded in one workshop visit are intended to be shown as a single entry with their total cost.
 3. Each entry shows the date, the km reading (or "km –"), a type icon and a short info. Entries without a km reading use a hollow marker, implausible km jumps are marked in red.
-4. Month separators and distance labels between km entries structure the list.
+4. Month separators structure the list.
 5. The user searches by title, notes, amounts, date or odometer reading, or opens the filter sheet to choose types, hide entries without km, or limit the date range. Active filters are shown as chips.
 6. Scrolling loads further entries. Tapping an entry opens it for editing: services in the detail screen, fuel, costs and odometer readings in their edit sheet directly above the timeline. For entries marked as implausible, tapping first opens an explanation dialog showing the conflicting newer odometer value/date with an edit action. Long-pressing offers edit and delete.
 7. After editing or deleting, the timeline refreshes; closing a sheet returns to the timeline.

@@ -20,7 +20,6 @@ export interface TimelineRowData {
   amountText: string | null;
   monthLabel: string | null;
   yearChange: boolean;
-  gapLabel: string | null;
   implausible: boolean;
   implausibleReferenceKm: number | null;
   implausibleReferenceDateTs: number | null;
@@ -121,8 +120,6 @@ export default function TimelineRow({ item, onPress, onLongPress }: Props) {
           )}
         </TouchableOpacity>
       </View>
-
-      {item.gapLabel ? <Text style={styles.gapText}>{item.gapLabel}</Text> : null}
     </View>
   );
 }
@@ -260,15 +257,5 @@ const baseStyles = StyleSheet.create({
     fontWeight: '700',
     color: colors.text1,
     fontVariant: ['tabular-nums']
-  },
-
-  gapText: {
-    marginTop: -spacing.xs,
-    marginBottom: spacing.sm,
-    paddingLeft: DATE_COL_WIDTH + RAIL_COL_WIDTH + spacing.md,
-    fontSize: typeScale.caption,
-    fontWeight: '600',
-    letterSpacing: 0.2,
-    color: colors.text2
   }
 });

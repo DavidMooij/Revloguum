@@ -409,8 +409,6 @@
     "clearFilters": "Filter zurücksetzen",
     "loadError": "Einträge konnten nicht geladen werden",
     "retry": "Erneut versuchen",
-    "gapDays_one": "{{count}} Tag",
-    "gapDays_other": "{{count}} Tage",
     "deleteTitle": "Eintrag löschen?",
     "deleteGroupTitle": "Service-Gruppe löschen?",
     "deleteGroupHint": "Alle Services dieses Werkstattbesuchs werden entfernt.",

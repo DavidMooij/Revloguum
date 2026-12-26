@@ -409,8 +409,6 @@
     "clearFilters": "Reset filters",
     "loadError": "Entries could not be loaded",
     "retry": "Try again",
-    "gapDays_one": "{{count}} day",
-    "gapDays_other": "{{count}} days",
     "deleteTitle": "Delete entry?",
     "deleteGroupTitle": "Delete service group?",
     "deleteGroupHint": "All services of this workshop visit will be removed.",

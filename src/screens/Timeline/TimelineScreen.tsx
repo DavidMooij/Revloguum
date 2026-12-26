@@ -43,7 +43,6 @@ import { SQLiteVehicleCostRepo } from '../../data/repositories/SQLiteVehicleCost
 import { pickBestUnpaidDueForPayment } from '../../domain/services/paymentDue';
 import { deleteEncryptedImage, encryptImagePaths } from '../../security/imageEncryption';
 import { dateRangeFromPreset, formatDate, type DateRangePreset } from '../../utils/date';
-import { MS_PER_DAY } from '../../domain/constants';
 import { formatCost, formatOdometer, formatVehicleName } from '../../utils/format';
 import { haptic } from '../../utils/haptics';
 import ScreenHeader from '../components/ScreenHeader';
@@ -197,8 +196,6 @@ export default function TimelineScreen({ route, navigation }: Props) {
     return chips;
   }, [filters, t]);
 
-  const labelsHidden = searchText.trim().length > 0 || activeChips.length > 0;
-
   const prepared = useMemo<TimelineRowData[]>(() => {
     let lastKm: number | null = null;
     let lastKmDateTs: number | null = null;
@@ -210,16 +207,6 @@ export default function TimelineScreen({ route, navigation }: Props) {
       const monthChanged =
         !previousDate || previousDate.getMonth() !== date.getMonth() || previousDate.getFullYear() !== date.getFullYear();
       const yearChange = !!previousDate && previousDate.getFullYear() !== date.getFullYear();
-
-      let gapLabel: string | null = null;
-      if (!labelsHidden && previous && previous.odometerKm !== null && item.odometerKm !== null) {
-        const km = previous.odometerKm - item.odometerKm;
-        const days = Math.max(0, Math.floor((previous.dateTs - item.dateTs) / MS_PER_DAY));
-        const parts: string[] = [];
-        if (km > 0) parts.push(`+${km.toLocaleString()} km`);
-        if (days > 0) parts.push(t('timeline.gapDays', { count: days }));
-        if (parts.length > 0) gapLabel = parts.join(' · ');
-      }
 
       const implausible = item.odometerKm !== null && lastKm !== null && item.odometerKm > lastKm;
       const implausibleReferenceKm = implausible ? lastKm : null;
@@ -242,7 +229,6 @@ export default function TimelineScreen({ route, navigation }: Props) {
         monthLabel:
           monthChanged && index > 0 ? date.toLocaleDateString(i18n.language, { month: 'long', year: 'numeric' }).toUpperCase() : null,
         yearChange,
-        gapLabel,
         implausible,
         implausibleReferenceKm,
         implausibleReferenceDateTs,
@@ -254,7 +240,7 @@ export default function TimelineScreen({ route, navigation }: Props) {
       return row;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items, labelsHidden, i18n.language, t, paymentTypes]);
+  }, [items, i18n.language, t, paymentTypes]);
 
   const [barHeight, setBarHeight] = useState(80);
   const [searchFocused, setSearchFocused] = useState(false);
@@ -455,8 +441,8 @@ export default function TimelineScreen({ route, navigation }: Props) {
     }
     if (loading || hasMore || !vehicle || items.length === 0) return null;
 
-    const km = vehicle.baseOdometer > 0 ? formatOdometer(vehicle.baseOdometer) : '–';
-    const price = vehicle.purchasePrice !== null ? formatCost(vehicle.purchasePrice) : null;
+    const km = vehicle.baseOdometer != null ? formatOdometer(vehicle.baseOdometer) : '–';
+    const price = vehicle.purchasePrice != null ? formatCost(vehicle.purchasePrice) : null;
 
     return (
       <View style={styles.capWrap}>
