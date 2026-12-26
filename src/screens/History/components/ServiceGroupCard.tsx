@@ -10,6 +10,7 @@ import { formatDate } from '../../../utils/date';
 import { formatOdometer, formatCost, truncateNotes } from '../../../utils/format';
 import { useServiceTypeLabel } from '../../../hooks/useServiceTypeLabel';
 import EntryListItem from './EntryListItem';
+import { useThemedStyles } from '@/theme/readability';
 
 interface Props {
   group: ServiceEntryGroup;
@@ -18,6 +19,7 @@ interface Props {
 }
 
 export default function ServiceGroupCard({ group, onPress, onLongPress }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const getLabel = useServiceTypeLabel();
 
@@ -73,7 +75,7 @@ export default function ServiceGroupCard({ group, onPress, onLongPress }: Props)
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   card: {
     backgroundColor: colors.bg1,
     borderRadius: radius.md,

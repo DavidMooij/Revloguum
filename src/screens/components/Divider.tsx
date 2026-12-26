@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, StyleSheet, ViewStyle } from 'react-native';
 import { colors } from '../../theme/colors';
-import { readableColor } from '../../theme/readability';
+import { readableColor, useThemedStyles } from '../../theme/readability';
 import { useAppStore } from '../../store/appStore';
 
 interface Props {
@@ -9,6 +9,7 @@ interface Props {
 }
 
 export default function Divider({ style }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const readabilityMode = useAppStore((s) => s.readabilityMode);
 
   return (
@@ -25,7 +26,7 @@ export default function Divider({ style }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   divider: {
     height: StyleSheet.hairlineWidth,
     backgroundColor: colors.border0

@@ -11,12 +11,13 @@ import type { FuelButtonAction, FuelReceiptRetentionDays } from '@/domain/entiti
 import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
 import { typography } from '@/theme/typography';
-import { readableColor } from '@/theme/readability';
+import { readableColor, useThemedStyles } from '@/theme/readability';
 import { useAppStore } from '@/store/appStore';
 
 const oppositeAction = (action: FuelButtonAction): FuelButtonAction => (action === 'camera' ? 'modal' : 'camera');
 
 export default function FuelSettingsScreen() {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const readabilityMode = useAppStore((s) => s.readabilityMode);
@@ -140,7 +141,7 @@ export default function FuelSettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg0 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: spacing.lg, paddingBottom: 60, gap: spacing.sm },

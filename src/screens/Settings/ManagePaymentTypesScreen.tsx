@@ -15,6 +15,7 @@ import PrimaryButton from '../components/PrimaryButton';
 import Divider from '../components/Divider';
 import AlertModal from '../components/AlertModal';
 import { haptic } from '@/utils/haptics';
+import { useThemedStyles } from '@/theme/readability';
 
 const ICON_OPTIONS = [
   'receipt',
@@ -52,6 +53,7 @@ const ICON_OPTIONS = [
 ];
 
 export default function ManagePaymentTypesScreen() {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { paymentTypes, addPaymentType, updatePaymentType, deletePaymentType } = usePaymentTypes();
@@ -240,7 +242,7 @@ export default function ManagePaymentTypesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg0 },
   scroll: { padding: spacing.lg, paddingBottom: 60 },
   sectionLabel: { marginBottom: spacing.md },

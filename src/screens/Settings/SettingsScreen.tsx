@@ -18,7 +18,7 @@ import i18n from '../../i18n';
 import { useAppStore } from '../../store/appStore';
 
 import { haptic, setHapticsEnabled } from '@/utils/haptics';
-import { readableColor } from '../../theme/readability';
+import { readableColor, useThemedStyles } from '../../theme/readability';
 import { syncNotifications } from '@/notifications/syncNotifications';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -35,6 +35,7 @@ function generateConfirmCode(): string {
 type ModalState = { type: 'none' } | { type: 'deleteConfirm'; code: string } | { type: 'result'; success: boolean; message: string };
 
 export default function SettingsScreen() {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<Nav>();
@@ -335,7 +336,7 @@ export default function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg0 },
   header: {
     paddingHorizontal: spacing.lg,

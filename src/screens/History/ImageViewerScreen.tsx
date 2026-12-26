@@ -8,12 +8,14 @@ import type { SharedValue } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { ZoomableImage } from './components/ZoomableImage';
 import { colors } from '../../theme/colors';
+import { useThemedStyles } from '@/theme/readability';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ImageViewer'>;
 
 const { width } = Dimensions.get('window');
 
 export default function ImageViewerScreen() {
+  const styles = useThemedStyles(baseStyles);
   const route = useRoute<Props['route']>();
   const { images, initialIndex } = route.params;
 
@@ -65,6 +67,7 @@ export default function ImageViewerScreen() {
 }
 
 function Dot({ i, index }: { i: number; index: SharedValue<number> }) {
+  const styles = useThemedStyles(baseStyles);
   const style = useAnimatedStyle(() => {
     const active = Math.round(index.value) === i;
 
@@ -80,7 +83,7 @@ function Dot({ i, index }: { i: number; index: SharedValue<number> }) {
   return <Animated.View style={[styles.dot, style]} />;
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: 'black'

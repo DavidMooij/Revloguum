@@ -6,6 +6,7 @@ import { colors } from '../../../theme/colors';
 import { spacing, radius } from '../../../theme/spacing';
 import { typography } from '../../../theme/typography';
 import { formatCost } from '../../../utils/format';
+import { useThemedStyles } from '@/theme/readability';
 
 export type VehicleNavScreen = 'VehicleHistory' | 'Timeline' | 'VehicleCosts' | 'VehicleStats';
 
@@ -20,6 +21,7 @@ const BLUE = '#60A5FA';
 const BLUE_MUTED = 'rgba(96,165,250,0.12)';
 
 export default function VehicleNavGrid({ totalServices, totalTimelineEntries, totalOtherCost, onNavigate }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
 
   const tiles: {
@@ -85,7 +87,7 @@ export default function VehicleNavGrid({ totalServices, totalTimelineEntries, to
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',

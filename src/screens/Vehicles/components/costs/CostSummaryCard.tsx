@@ -4,6 +4,7 @@ import { colors } from '../../../../theme/colors';
 import { spacing, radius } from '../../../../theme/spacing';
 import { typography } from '../../../../theme/typography';
 import { formatCost } from '../../../../utils/format';
+import { useThemedStyles } from '@/theme/readability';
 
 interface Props {
   totalCost: number;
@@ -13,6 +14,7 @@ interface Props {
 }
 
 export default function CostSummaryCard({ totalCost, monthlyEstimate, totalLabel, monthlyLabel }: Props) {
+  const styles = useThemedStyles(baseStyles);
   return (
     <View style={styles.summaryCard}>
       <View style={styles.summaryBlock}>
@@ -30,7 +32,7 @@ export default function CostSummaryCard({ totalCost, monthlyEstimate, totalLabel
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   summaryCard: {
     flexDirection: 'row',
     marginHorizontal: spacing.lg,

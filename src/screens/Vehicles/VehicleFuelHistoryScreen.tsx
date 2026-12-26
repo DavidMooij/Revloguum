@@ -21,10 +21,12 @@ import { useFeedback } from '../components/feedback/Feedbackprovider';
 import { haptic } from '@/utils/haptics';
 import VehicleHistoryLayout from './components/VehicleHistoryLayout';
 import { useOpenFuelReceipts } from '@/hooks/useOpenFuelReceipts';
+import { useThemedStyles } from '@/theme/readability';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'VehicleFuelHistory'>;
 
 export default function VehicleFuelHistoryScreen() {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
 
   const PRESETS: { key: DateRangePreset; label: string }[] = [
@@ -338,7 +340,7 @@ export default function VehicleFuelHistoryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   filterContainer: {
     backgroundColor: colors.bg0,
     borderBottomWidth: StyleSheet.hairlineWidth,

@@ -9,6 +9,7 @@ import { typeScale } from '../../../theme/typography';
 import { formatVehicleName } from '../../../utils/format';
 import { vehicleTypeIcon } from '../../../utils/vehicleType';
 import EncryptedImage from '@/screens/components/EncryptedImage';
+import { useThemedStyles } from '@/theme/readability';
 
 interface Props {
   vehicles: Vehicle[];
@@ -17,6 +18,7 @@ interface Props {
 }
 
 export default function VehicleSelector({ vehicles, activeId, onSelect }: Props) {
+  const styles = useThemedStyles(baseStyles);
   if (vehicles.length === 0) return null;
 
   const cards = vehicles.map((vehicle) => {
@@ -62,7 +64,7 @@ export default function VehicleSelector({ vehicles, activeId, onSelect }: Props)
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   scroll: {
     flexGrow: 0
   },

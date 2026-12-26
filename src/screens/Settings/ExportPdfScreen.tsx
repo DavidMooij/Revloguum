@@ -17,10 +17,12 @@ import { radius, spacing } from '@/theme/spacing';
 import { colors } from '@/theme/colors';
 import { typography, typeScale } from '@/theme/typography';
 import { FontAwesome5 as Icon } from '@expo/vector-icons';
+import { useThemedStyles } from '@/theme/readability';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 export default function ExportPdfScreen() {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<Nav>();
@@ -166,6 +168,7 @@ function OptionRow({
   onChange: (v: boolean) => void;
   disabled?: boolean;
 }) {
+  const styles = useThemedStyles(baseStyles);
   return (
     <View style={[styles.optionRow, disabled && styles.optionDisabled]}>
       <View style={styles.optionIcon}>
@@ -183,7 +186,7 @@ function OptionRow({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg0 },
   scroll: { padding: spacing.lg, paddingBottom: 40, gap: spacing.sm },
   sectionLabel: {

@@ -31,6 +31,7 @@ import FuelPhotoViewerModal from './components/FuelPhotoViewerModal';
 import type { CreateOpenFuelReceiptInput, OpenFuelReceipt } from '@/domain/entities/OpenFuelReceipt';
 import { deleteEncryptedImage, encryptImage } from '@/security/imageEncryption';
 import { useFeedback } from '@/screens/components/feedback/Feedbackprovider';
+import { useThemedStyles } from '@/theme/readability';
 
 interface Props {
   visible: boolean;
@@ -61,6 +62,7 @@ function sanitizeDecimal(value: string, decimalPlaces: number) {
 }
 
 function FormField({ label, children, error }: { label: string; children: React.ReactNode; error?: string }) {
+  const styles = useThemedStyles(baseStyles);
   return (
     <View style={styles.field}>
       <Text style={styles.fieldLabel}>{label}</Text>
@@ -81,6 +83,7 @@ export default function QuickFuelModal({
   openReceipt,
   onDiscard
 }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { showToast } = useFeedback();
@@ -503,7 +506,7 @@ export default function QuickFuelModal({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   overlay: {
     flex: 1,
     justifyContent: 'flex-end',

@@ -7,6 +7,7 @@ import { colors } from '../../../theme/colors';
 import { radius, spacing } from '../../../theme/spacing';
 import { typography } from '../../../theme/typography';
 import EncryptedImage from '../EncryptedImage';
+import { useThemedStyles } from '@/theme/readability';
 
 interface Props {
   pages: string[];
@@ -15,6 +16,7 @@ interface Props {
 }
 
 export default function DocumentPagesEditor({ pages, onChange, onError }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
 
   const addFromGallery = async () => {
@@ -89,7 +91,7 @@ export default function DocumentPagesEditor({ pages, onChange, onError }: Props)
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   label: {
     ...typography.overline,
     marginTop: spacing.md,

@@ -7,6 +7,7 @@ import { colors } from '@/theme/colors';
 import { typography } from '@/theme/typography';
 import { spacing, radius } from '@/theme/spacing';
 import type { ToastItem } from './types';
+import { useThemedStyles } from '@/theme/readability';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -44,6 +45,7 @@ interface Props {
 }
 
 export default function Toast({ item, index, onDismiss }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const v = VARIANT_STYLE[item.variant];
 
   const translateY = useSharedValue(-40);
@@ -115,7 +117,7 @@ export default function Toast({ item, index, onDismiss }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   toast: {
     position: 'absolute',
     left: spacing.lg,

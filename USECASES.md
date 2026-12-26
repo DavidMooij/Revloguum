@@ -785,7 +785,7 @@ If a referenced vehicle, service, cost or document image cannot be read, backup 
 ### UC-111: Use Clear View mode
 
 1. The user enables Clear View in Settings.
-2. Supported surfaces use a more readable layout and adjusted colors.
+2. Colors, text styles and shared controls across the app use the more readable palette, larger type and calmer contrast.
 3. The setting persists across app restarts.
 4. Turning it off again returns to the normal presentation.
 

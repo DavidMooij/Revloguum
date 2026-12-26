@@ -18,6 +18,7 @@ import { radius, spacing } from '../../theme/spacing';
 import { typeScale } from '../../theme/typography';
 import { formatVehicleName } from '../../utils/format';
 import ScreenHeader from '../components/ScreenHeader';
+import { useThemedStyles } from '@/theme/readability';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'VehicleManagement'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -33,6 +34,7 @@ interface ManagementItemProps {
 }
 
 export default function VehicleManagementScreen() {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<Nav>();
@@ -153,6 +155,7 @@ export default function VehicleManagementScreen() {
 }
 
 function ManagementItem({ icon, title, subtitle, count, tint, tintMuted, onPress }: ManagementItemProps) {
+  const styles = useThemedStyles(baseStyles);
   return (
     <TouchableOpacity style={styles.menuItem} onPress={onPress} activeOpacity={0.72}>
       <View style={[styles.iconWrap, { backgroundColor: tintMuted }]}>
@@ -174,7 +177,7 @@ function ManagementItem({ icon, title, subtitle, count, tint, tintMuted, onPress
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg0 },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   scroll: {

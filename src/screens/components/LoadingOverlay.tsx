@@ -2,6 +2,7 @@ import React from 'react';
 import { View, ActivityIndicator, StyleSheet, Text, TouchableOpacity } from 'react-native';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
+import { useThemedStyles } from '@/theme/readability';
 
 interface Props {
   visible: boolean;
@@ -11,6 +12,7 @@ interface Props {
 }
 
 export default function LoadingOverlay({ visible, label, cancelLabel, onCancel }: Props) {
+  const styles = useThemedStyles(baseStyles);
   if (!visible) return null;
   return (
     <View style={styles.overlay}>
@@ -27,7 +29,7 @@ export default function LoadingOverlay({ visible, label, cancelLabel, onCancel }
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   overlay: {
     ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(0,0,0,0.6)',

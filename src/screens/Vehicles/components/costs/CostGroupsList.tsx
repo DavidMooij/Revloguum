@@ -11,6 +11,7 @@ import { formatCost } from '../../../../utils/format';
 import { formatDate } from '../../../../utils/date';
 import { haptic } from '@/utils/haptics';
 import { usePaymentTypeLabel } from '@/hooks/usePaymentTypeLabel';
+import { useThemedStyles } from '@/theme/readability';
 
 interface Props {
   entries: VehicleCost[];
@@ -20,6 +21,7 @@ interface Props {
 }
 
 export default function CostGroupsList({ entries, paymentTypes, onEdit, onDeleteRequest }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const getPaymentTypeLabel = usePaymentTypeLabel();
   const paymentTypeById = new Map(paymentTypes.map((pt) => [pt.id, pt]));
@@ -81,7 +83,7 @@ export default function CostGroupsList({ entries, paymentTypes, onEdit, onDelete
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   scroll: { padding: spacing.lg, paddingBottom: 60, gap: spacing.sm },
   costRow: {
     flexDirection: 'row',

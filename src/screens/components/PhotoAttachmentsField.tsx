@@ -8,6 +8,7 @@ import { radius, spacing } from '../../theme/spacing';
 import { typography, typeScale } from '../../theme/typography';
 import AlertModal from './AlertModal';
 import EncryptedImage from './EncryptedImage';
+import { useThemedStyles } from '@/theme/readability';
 
 interface Props {
   label: string;
@@ -16,6 +17,7 @@ interface Props {
 }
 
 export default function PhotoAttachmentsField({ label, images, onChange }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const [cameraAlert, setCameraAlert] = useState(false);
 
@@ -74,7 +76,7 @@ export default function PhotoAttachmentsField({ label, images, onChange }: Props
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   section: { marginTop: spacing.md },
   label: { ...typography.caption, marginBottom: spacing.sm },
   imageRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },

@@ -17,6 +17,7 @@ import DonutChart from './components/charts/DonutChart';
 import TyreAnalysisSection from './components/stats/TyreAnalysisSection';
 import { useVehicleStats } from '../../hooks/useVehicleStats';
 import ExpandedChartModal, { type ExpandedChart } from './components/stats/ExpandedChartModal';
+import { useThemedStyles } from '@/theme/readability';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'VehicleStats'>;
 
@@ -24,6 +25,7 @@ const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CHART_W = SCREEN_WIDTH - spacing.lg * 4;
 
 export default function VehicleStatsScreen() {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const route = useRoute<Props['route']>();
@@ -253,6 +255,7 @@ export default function VehicleStatsScreen() {
 }
 
 function ChartCard({ title, unit, children, onExpand }: { title: string; unit?: string; children: React.ReactNode; onExpand: () => void }) {
+  const styles = useThemedStyles(baseStyles);
   return (
     <View style={styles.chartCard}>
       <View style={styles.chartCardHeader}>
@@ -269,7 +272,7 @@ function ChartCard({ title, unit, children, onExpand }: { title: string; unit?: 
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg0 },
   scroll: { padding: spacing.lg, paddingBottom: 60, gap: spacing.lg },
   sectionLabel: {

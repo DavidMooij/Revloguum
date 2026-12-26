@@ -19,6 +19,7 @@ import { typography } from '@/theme/typography';
 import { spacing, radius } from '@/theme/spacing';
 import { haptic } from '@/utils/haptics';
 import type { CelebrationState } from './types';
+import { useThemedStyles } from '@/theme/readability';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -42,6 +43,7 @@ const VARIANT_STYLE: Record<CelebrationState['variant'], { accent: string; accen
 
 /** small drifting particle used for the celebratory burst */
 function Particle({ delay, angle, variantColor }: { delay: number; angle: number; variantColor: string }) {
+  const styles = useThemedStyles(baseStyles);
   const progress = useSharedValue(0);
 
   useEffect(() => {
@@ -67,6 +69,7 @@ interface Props {
 }
 
 export default function CelebrationOverlay({ state, onDismiss }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const insets = useSafeAreaInsets();
   const v = VARIANT_STYLE[state.variant];
 
@@ -159,7 +162,7 @@ export default function CelebrationOverlay({ state, onDismiss }: Props) {
 
 const CARD_WIDTH = Math.min(SCREEN_WIDTH - spacing.xl * 2, 340);
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   backdrop: {
     ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(0,0,0,0.68)'

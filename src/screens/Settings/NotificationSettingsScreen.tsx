@@ -15,7 +15,7 @@ import type { FuelSettings } from '@/domain/entities/FuelSettings';
 import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
 import { typography } from '@/theme/typography';
-import { readableColor } from '@/theme/readability';
+import { readableColor, useThemedStyles } from '@/theme/readability';
 import { useAppStore } from '@/store/appStore';
 import { useFeedback } from '@/screens/components/feedback/Feedbackprovider';
 
@@ -67,6 +67,7 @@ function SettingCard({
   repeatEveryDays,
   onRepeatEveryDaysChange
 }: SettingCardProps) {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const readabilityMode = useAppStore((s) => s.readabilityMode);
 
@@ -168,6 +169,7 @@ function SettingCard({
 }
 
 export default function NotificationSettingsScreen() {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const readabilityMode = useAppStore((s) => s.readabilityMode);
@@ -386,7 +388,7 @@ export default function NotificationSettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.bg0

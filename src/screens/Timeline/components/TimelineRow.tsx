@@ -6,6 +6,7 @@ import type { TimelineItemType } from '../../../domain/entities/TimelineItem';
 import { colors } from '../../../theme/colors';
 import { spacing, radius } from '../../../theme/spacing';
 import { typeScale, typography } from '../../../theme/typography';
+import { useThemedStyles } from '@/theme/readability';
 
 export interface TimelineRowData {
   key: string;
@@ -49,6 +50,7 @@ const TYPE_TINTS: Record<TimelineItemType, { tint: string; muted: string }> = {
 };
 
 export default function TimelineRow({ item, onPress, onLongPress }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const { i18n } = useTranslation();
   const date = new Date(item.dateTs);
   const day = String(date.getDate()).padStart(2, '0');
@@ -127,7 +129,7 @@ export default function TimelineRow({ item, onPress, onLongPress }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   wrap: {
     position: 'relative'
   },

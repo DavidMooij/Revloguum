@@ -38,6 +38,7 @@ import { formatImportIssueLines, formatImportSummaryLines } from '@/utils/import
 import { SettingsToggle } from '@/screens/components/SettingsToggle';
 import { syncNotifications } from '@/notifications/syncNotifications';
 import * as Notifications from 'expo-notifications';
+import { useThemedStyles } from '@/theme/readability';
 
 function formatBytes(bytes: number): string {
   if (bytes <= 0) return '0 B';
@@ -77,6 +78,7 @@ function randomSaltHex(): string {
 type ResultState = { kind: 'exportReady'; fileUri: string } | { kind: 'importDone'; message: string };
 
 export default function BackupSettingsScreen() {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const setVehicles = useAppStore((s) => s.setVehicles);
@@ -642,7 +644,7 @@ export default function BackupSettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg0 },
   scroll: { padding: spacing.lg, paddingBottom: 60, gap: spacing.sm },
   sectionLabel: { ...typography.overline, letterSpacing: 1, marginTop: spacing.md, marginLeft: spacing.xs },

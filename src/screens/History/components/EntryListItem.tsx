@@ -9,6 +9,7 @@ import { typography, typeScale } from '../../../theme/typography';
 import { formatDate } from '../../../utils/date';
 import { formatOdometer, formatCost, truncateNotes } from '../../../utils/format';
 import { useServiceTypeLabel } from '../../../hooks/useServiceTypeLabel';
+import { useThemedStyles } from '@/theme/readability';
 
 interface Props {
   entry: ServiceEntryWithDetails;
@@ -18,6 +19,7 @@ interface Props {
 }
 
 export default function EntryListItem({ entry, onPress, onLongPress, showNotes = true }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const getLabel = useServiceTypeLabel();
   return (
     <TouchableOpacity style={styles.item} onPress={onPress} onLongPress={onLongPress} activeOpacity={0.65}>
@@ -47,7 +49,7 @@ export default function EntryListItem({ entry, onPress, onLongPress, showNotes =
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   item: {
     flexDirection: 'row',
     alignItems: 'center',

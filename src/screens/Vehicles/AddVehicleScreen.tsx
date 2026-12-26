@@ -23,11 +23,13 @@ import type { Vehicle, VehicleType } from '../../domain/entities/Vehicle';
 import { vehicleTypeIcon } from '../../utils/vehicleType';
 import { decryptImage, encryptImage } from '@/security/imageEncryption';
 import { useFeedback } from '../components/feedback/Feedbackprovider';
+import { useThemedStyles } from '@/theme/readability';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'AddVehicle'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 export default function AddVehicleScreen() {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<Nav>();
@@ -419,7 +421,7 @@ export default function AddVehicleScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg0 },
   scroll: { padding: spacing.lg, gap: spacing.xl, paddingBottom: 40 },
   row: { flexDirection: 'row', gap: spacing.md },

@@ -10,6 +10,7 @@ import type { BarChartData } from '../charts/BarChart';
 import BarChart from '../charts/BarChart';
 import type { LineChartPoint } from '../charts/LineChart';
 import LineChart from '../charts/LineChart';
+import { useThemedStyles } from '@/theme/readability';
 
 export type ExpandedChart =
   'price' | 'consumption' | 'monthlyFuel' | 'monthlyPayments' | 'yearlyPayments' | 'monthlyTotal' | 'monthlyKm' | null;
@@ -39,6 +40,7 @@ export default function ExpandedChartModal({
   monthlyTotalData,
   monthlyKmData
 }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
 
   const details = getChartDetails(chart, t);
@@ -153,7 +155,7 @@ function getChartDetails(chart: ExpandedChart, t: (key: string) => string): { ti
   }
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   modal: { flex: 1, backgroundColor: colors.bg0 },
   header: {
     flexDirection: 'row',

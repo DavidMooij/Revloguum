@@ -53,6 +53,7 @@ import KmUpdateModal from '../KmUpdates/KmUpdateModal';
 import CostEditModal from '../Vehicles/components/costs/CostEditModal';
 import TimelineRow, { type TimelineRowData, TIMELINE_DATE_COL_WIDTH, TIMELINE_RAIL_COL_WIDTH } from './components/TimelineRow';
 import TimelineFilterSheet, { DEFAULT_TIMELINE_FILTERS, type TimelineFilters } from './components/TimelineFilterSheet';
+import { useThemedStyles } from '@/theme/readability';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Timeline'>;
 type RowTarget = Pick<TimelineRowData, 'id' | 'type' | 'kmText' | 'subtitle' | 'amountText' | 'groupId'>;
@@ -114,6 +115,7 @@ function deletionToastKey(type: TimelineItemType): string {
 }
 
 export default function TimelineScreen({ route, navigation }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const { vehicleId } = route.params;
   const { t, i18n } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -765,7 +767,7 @@ function buildSubtitle(
   }
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg0 },
   content: { flex: 1, overflow: 'hidden' },
 

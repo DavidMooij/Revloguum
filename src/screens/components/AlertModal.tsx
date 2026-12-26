@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, Modal, Dimensions } from 'rea
 import Animated, { useSharedValue, useAnimatedStyle, withSpring, withTiming } from 'react-native-reanimated';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { colors } from '../../theme/colors';
-import { readableColor, readableLineHeight, readableSize, readableTouchSize } from '../../theme/readability';
+import { readableColor, readableLineHeight, readableSize, readableTouchSize, useThemedStyles } from '../../theme/readability';
 import { spacing, radius } from '../../theme/spacing';
 import { typography, typeScale } from '../../theme/typography';
 import { useAppStore } from '../../store/appStore';
@@ -29,6 +29,7 @@ interface Props {
 }
 
 export default function AlertModal({ visible, title, message, icon, iconColor, actions, onClose, children }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const readabilityMode = useAppStore((s) => s.readabilityMode);
   const scale = useSharedValue(0.85);
   const opacity = useSharedValue(0);
@@ -159,7 +160,7 @@ export default function AlertModal({ visible, title, message, icon, iconColor, a
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.65)',

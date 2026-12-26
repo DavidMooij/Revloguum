@@ -21,11 +21,13 @@ import { haptic } from '@/utils/haptics';
 import { decryptImage } from '@/security/imageEncryption';
 import EncryptedImage from '../components/EncryptedImage';
 import { useServiceTypeLabel } from '@/hooks/useServiceTypeLabel';
+import { useThemedStyles } from '@/theme/readability';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'EntryDetail'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 export default function EntryDetailScreen() {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const getLabel = useServiceTypeLabel();
   const insets = useSafeAreaInsets();
@@ -214,6 +216,7 @@ export default function EntryDetailScreen() {
 }
 
 function InfoRow({ label, value, icon, last }: { label: string; value: string; icon?: string; last?: boolean }) {
+  const infoRowStyles = useThemedStyles(baseInfoRowStyles);
   return (
     <View style={[infoRowStyles.row, last && infoRowStyles.rowLast]}>
       <View style={infoRowStyles.iconWrap}>{icon && <Icon name={icon as any} size={13} color={colors.text2} />}</View>
@@ -223,7 +226,7 @@ function InfoRow({ label, value, icon, last }: { label: string; value: string; i
   );
 }
 
-const infoRowStyles = StyleSheet.create({
+const baseInfoRowStyles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -238,7 +241,7 @@ const infoRowStyles = StyleSheet.create({
   value: { fontSize: typeScale.bodyMedium, fontWeight: '500', color: colors.text0 }
 });
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg0 },
   scroll: { padding: spacing.lg, gap: spacing.md },
 

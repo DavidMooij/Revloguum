@@ -8,6 +8,7 @@ import type { PaymentType } from '@/domain/entities/PaymentType';
 import { colors, radius, spacing } from '@/theme';
 import { typography, typeScale } from '@/theme/typography';
 import { usePaymentTypeLabel } from '@/hooks/usePaymentTypeLabel';
+import { useThemedStyles } from '@/theme/readability';
 
 export interface PaymentIntervalDraft {
   id: string;
@@ -33,6 +34,7 @@ function normalizeIntervalDays(intervalType: Exclude<IntervalType, null>, curren
 }
 
 export default function PaymentIntervalConfig({ paymentTypes, intervals, onChange, onAdd }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const getPaymentTypeLabel = usePaymentTypeLabel();
   const paymentTypeById = new Map(paymentTypes.map((pt) => [pt.id, pt]));
@@ -186,7 +188,7 @@ export default function PaymentIntervalConfig({ paymentTypes, intervals, onChang
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: { gap: spacing.sm },
   addBox: {
     borderWidth: 1,

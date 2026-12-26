@@ -11,7 +11,7 @@ import * as Notifications from 'expo-notifications';
 import { getDatabase } from '../data/db/database';
 import { useAppStore } from '../store/appStore';
 import { colors } from '../theme/colors';
-import { readableColor } from '../theme/readability';
+import { readableColor, useThemedStyles } from '../theme/readability';
 import { typography } from '../theme/typography';
 import RootNavigator from './navigation/RootNavigator';
 import { FeedbackProvider } from '@/screens/components/feedback/Feedbackprovider';
@@ -26,6 +26,7 @@ import { OPEN_FUEL_RECEIPT_NOTIFICATION_TYPE, syncOpenFuelReceiptNotifications }
 import { navigationRef } from './navigation/navigationRef';
 
 export default function App() {
+  const styles = useThemedStyles(baseStyles);
   const isDbReady = useAppStore((s) => s.isDbReady);
   const arePrefsReady = useAppStore((s) => s.arePrefsReady);
   const readabilityMode = useAppStore((s) => s.readabilityMode);
@@ -178,7 +179,7 @@ export default function App() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   center: {
     flex: 1,
     backgroundColor: colors.bg0,

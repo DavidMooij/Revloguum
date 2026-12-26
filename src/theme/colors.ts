@@ -1,4 +1,6 @@
-export const colors = {
+import { useAppStore } from '../store/appStore';
+
+export const BASE_COLORS = {
   bg0: '#0D0D0F',
   bg1: '#141416',
   bg2: '#1C1C20',
@@ -45,3 +47,43 @@ export const colors = {
   cardGlow: 'rgba(139, 92, 246, 0.25)',
   cardGlowStrong: 'rgba(139, 92, 246, 0.45)'
 } as const;
+
+export const READABLE_COLORS = {
+  text0: '#FFFFFF',
+  text1: '#E3E3EC',
+  text2: '#C3C3D2',
+  text3: '#9C9CAC',
+  bg1: '#17171A',
+  bg2: '#212129',
+  bg3: '#2A2A34',
+  bg4: '#343440',
+  border0: '#30303A',
+  border1: '#4A4A58',
+  border2: '#626272',
+  accentText: '#E8D9FF',
+  successText: '#83EEB7',
+  warningText: '#FFD27A',
+  dangerText: '#FFA4A4'
+} as const;
+
+export type ColorKey = keyof typeof BASE_COLORS;
+export type ReadableColorKey = keyof typeof READABLE_COLORS;
+
+export function colorForMode<K extends ColorKey>(key: K, readabilityMode: boolean): string {
+  if (!readabilityMode) return BASE_COLORS[key];
+  return key in READABLE_COLORS ? READABLE_COLORS[key as ReadableColorKey] : BASE_COLORS[key];
+}
+
+/**
+ * Theme-aware color object. Module-level StyleSheet definitions read the base
+ * palette when they are created; inline props read the active mode at render time.
+ * Dynamic StyleSheet values are handled by useThemedStyles.
+ */
+export const colors = new Proxy(BASE_COLORS, {
+  get(target, property, receiver) {
+    if (typeof property === 'string' && Object.prototype.hasOwnProperty.call(target, property)) {
+      return colorForMode(property as ColorKey, useAppStore.getState().readabilityMode);
+    }
+    return Reflect.get(target, property, receiver);
+  }
+}) as typeof BASE_COLORS;

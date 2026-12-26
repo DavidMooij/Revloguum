@@ -19,6 +19,7 @@ import PrimaryButton from '../components/PrimaryButton';
 import ScreenHeader from '../components/ScreenHeader';
 import { useFeedback } from '../components/feedback/Feedbackprovider';
 import ServiceIntervalConfig from './components/stats/ServiceIntervalConfig';
+import { useThemedStyles } from '@/theme/readability';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'VehicleServiceIntervals'>;
 
@@ -35,6 +36,7 @@ function intervalsAreValid(intervals: ServiceInterval[]): boolean {
 }
 
 export default function VehicleServiceIntervalsScreen() {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const route = useRoute<Props['route']>();
@@ -135,7 +137,7 @@ export default function VehicleServiceIntervalsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg0 },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: spacing.lg, gap: spacing.lg },

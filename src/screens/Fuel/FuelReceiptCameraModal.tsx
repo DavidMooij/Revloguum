@@ -13,6 +13,7 @@ import AlertModal from '@/screens/components/AlertModal';
 import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
 import { typography, typeScale } from '@/theme/typography';
+import { useThemedStyles } from '@/theme/readability';
 
 interface Props {
   visible: boolean;
@@ -24,6 +25,7 @@ interface Props {
 }
 
 export default function FuelReceiptCameraModal({ visible, vehicles, initialVehicleId, onClose, onFinish, onPermissionDenied }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { showToast } = useFeedback();
@@ -214,7 +216,7 @@ export default function FuelReceiptCameraModal({ visible, vehicles, initialVehic
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.black },
   header: {
     flexDirection: 'row',

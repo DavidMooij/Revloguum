@@ -2,7 +2,7 @@ import React from 'react';
 import { TouchableOpacity, Text, StyleSheet, ActivityIndicator, ViewStyle } from 'react-native';
 import Animated, { useSharedValue, useAnimatedStyle, withSpring } from 'react-native-reanimated';
 import { colors } from '../../theme/colors';
-import { readableColor, readableSize, readableTouchSize } from '../../theme/readability';
+import { readableColor, readableSize, readableTouchSize, useThemedStyles } from '../../theme/readability';
 import { spacing, radius } from '../../theme/spacing';
 import { typography, typeScale } from '../../theme/typography';
 import { useAppStore } from '../../store/appStore';
@@ -19,6 +19,7 @@ interface Props {
 const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
 
 export default function PrimaryButton({ label, onPress, loading, disabled, variant = 'primary', style }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const readabilityMode = useAppStore((s) => s.readabilityMode);
   const scale = useSharedValue(1);
   const animStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
@@ -72,7 +73,7 @@ export default function PrimaryButton({ label, onPress, loading, disabled, varia
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   btn: {
     height: 52,
     borderRadius: radius.md,

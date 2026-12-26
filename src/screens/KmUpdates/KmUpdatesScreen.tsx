@@ -20,10 +20,12 @@ import { useFeedback } from '../components/feedback/Feedbackprovider';
 import { haptic } from '@/utils/haptics';
 import VehicleHistoryLayout from '../Vehicles/components/VehicleHistoryLayout';
 import KmUpdateModal, { type KmUpdateFormData } from './KmUpdateModal';
+import { useThemedStyles } from '@/theme/readability';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'KmUpdates'>;
 
 export default function KmUpdatesScreen() {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const route = useRoute<Props['route']>();
   const { vehicleId } = route.params;
@@ -163,7 +165,7 @@ export default function KmUpdatesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   list: { padding: spacing.lg, paddingBottom: 120 },
   entry: {

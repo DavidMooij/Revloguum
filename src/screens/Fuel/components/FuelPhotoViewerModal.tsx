@@ -8,6 +8,7 @@ import { ZoomableImage } from '@/screens/History/components/ZoomableImage';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 import { typography } from '@/theme/typography';
+import { useThemedStyles } from '@/theme/readability';
 
 interface Props {
   photoPaths: string[];
@@ -17,6 +18,7 @@ interface Props {
 }
 
 export default function FuelPhotoViewerModal({ photoPaths, index, onChange, onClose }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const path = index === null ? null : (photoPaths[index] ?? null);
@@ -66,7 +68,7 @@ export default function FuelPhotoViewerModal({ photoPaths, index, onChange, onCl
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.black, alignItems: 'center', justifyContent: 'center' },
   header: {
     position: 'absolute',

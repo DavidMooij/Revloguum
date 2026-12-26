@@ -6,6 +6,7 @@ import { spacing, radius } from '../../../theme/spacing';
 import { typography, typeScale } from '../../../theme/typography';
 import { formatDate } from '../../../utils/date';
 import PrimaryButton from '../../components/PrimaryButton';
+import { useThemedStyles } from '@/theme/readability';
 
 interface Props {
   value: number;
@@ -17,6 +18,7 @@ interface Props {
 type Field = 'day' | 'month' | 'year';
 
 export default function DatePickerField({ value, onChange, label, showLabel = true }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [tempDate, setTempDate] = useState(new Date(value));
@@ -140,7 +142,7 @@ export default function DatePickerField({ value, onChange, label, showLabel = tr
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   label: { color: colors.text1, marginBottom: 6 },
   field: {
     flexDirection: 'row',

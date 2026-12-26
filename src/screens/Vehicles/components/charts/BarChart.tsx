@@ -3,6 +3,7 @@ import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, Dimensions } from 'react-native';
 import Svg, { Rect, Text as SvgText, Line, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { typography } from '@/theme/typography';
+import { useThemedStyles } from '@/theme/readability';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -31,6 +32,7 @@ export default function BarChart({
   title,
   showValues = true
 }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const PAD_LEFT = 44;
   const PAD_RIGHT = 8;
   const PAD_TOP = 12;
@@ -103,7 +105,7 @@ export default function BarChart({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   wrapper: { gap: 6 },
   title: { ...typography.caption, letterSpacing: 0.6 }
 });

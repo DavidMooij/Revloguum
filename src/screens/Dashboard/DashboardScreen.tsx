@@ -46,6 +46,7 @@ import type { CreateOpenFuelReceiptInput } from '@/domain/entities/OpenFuelRecei
 import { fuelReceiptExpiresAt } from '@/domain/entities/OpenFuelReceipt';
 import { OPEN_FUEL_RECEIPT_NOTIFICATION_TYPE } from '@/notifications/syncOpenFuelReceiptNotifications';
 import type { FuelButtonAction } from '@/domain/entities/FuelSettings';
+import { useThemedStyles } from '@/theme/readability';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -131,6 +132,7 @@ function computeNextServiceScore(status: {
 }
 
 export default function DashboardScreen() {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const getLabel = useServiceTypeLabel();
   const getPaymentTypeLabel = usePaymentTypeLabel();
@@ -736,7 +738,7 @@ export default function DashboardScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg0 },
 
   header: {

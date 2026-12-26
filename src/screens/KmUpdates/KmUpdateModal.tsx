@@ -24,6 +24,7 @@ import { haptic } from '@/utils/haptics';
 import DatePickerField from '../AddEntry/components/DatePickerField';
 import ModalDragHandle from '../components/ModalDragHandle';
 import AlertModal from '../components/AlertModal';
+import { useThemedStyles } from '@/theme/readability';
 
 export interface KmUpdateFormData {
   dateTs: number;
@@ -44,6 +45,7 @@ interface Props {
 }
 
 function FormField({ label, children, error }: { label: string; children: React.ReactNode; error?: string }) {
+  const styles = useThemedStyles(baseStyles);
   return (
     <View style={styles.field}>
       <Text style={styles.fieldLabel}>{label}</Text>
@@ -54,6 +56,7 @@ function FormField({ label, children, error }: { label: string; children: React.
 }
 
 export default function KmUpdateModal({ visible, onClose, onSave, vehicle, editEntry, onManage, getReferenceOdometer }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
@@ -270,7 +273,7 @@ export default function KmUpdateModal({ visible, onClose, onSave, vehicle, editE
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   overlay: {
     flex: 1,
     justifyContent: 'flex-end',

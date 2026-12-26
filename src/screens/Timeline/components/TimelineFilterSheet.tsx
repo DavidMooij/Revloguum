@@ -11,6 +11,7 @@ import { typography, typeScale } from '../../../theme/typography';
 import { haptic } from '../../../utils/haptics';
 import ModalDragHandle from '../../components/ModalDragHandle';
 import PrimaryButton from '../../components/PrimaryButton';
+import { useThemedStyles } from '@/theme/readability';
 
 export interface TimelineFilters {
   types: TimelineItemType[];
@@ -46,6 +47,7 @@ const DATE_PRESETS: { key: DateRangePreset; labelKey: string }[] = [
 ];
 
 export default function TimelineFilterSheet({ visible, initialFilters, onClose, onApply }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
@@ -165,7 +167,7 @@ export default function TimelineFilterSheet({ visible, initialFilters, onClose, 
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   overlay: {
     flex: 1,
     justifyContent: 'flex-end',

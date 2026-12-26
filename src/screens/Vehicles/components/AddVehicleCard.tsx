@@ -5,6 +5,7 @@ import { FontAwesome5 as Icon } from '@expo/vector-icons';
 import { colors } from '../../../theme/colors';
 import { spacing } from '../../../theme/spacing';
 import { typography, typeScale } from '../../../theme/typography';
+import { useThemedStyles } from '@/theme/readability';
 
 interface Props {
   width: number;
@@ -13,6 +14,7 @@ interface Props {
 }
 
 export default function AddVehicleCard({ width, hasVehicles, onPress }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
 
   return (
@@ -30,7 +32,7 @@ export default function AddVehicleCard({ width, hasVehicles, onPress }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   page: {
     height: '100%',
     paddingHorizontal: spacing.md,

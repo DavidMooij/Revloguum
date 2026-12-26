@@ -7,6 +7,7 @@ import { typography, typeScale } from '../../../theme/typography';
 import { formatCost } from '../../../utils/format';
 import { formatDateRelative } from '../../../utils/date';
 import type { FuelEntry } from '../../../domain/entities/FuelEntry';
+import { useThemedStyles } from '@/theme/readability';
 
 interface Props {
   entry: FuelEntry | null;
@@ -21,6 +22,7 @@ interface Props {
 const TREND_EPSILON = 0.05;
 
 export default function LastFuelCard({ entry, consumption, consumptionTrend, onPress, t }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const pricePerLiter = entry && entry.liters > 0 ? entry.cost / entry.liters : null;
 
   let trendDirection: 'down' | 'up' | 'flat' | null = null;
@@ -91,7 +93,7 @@ export default function LastFuelCard({ entry, consumption, consumptionTrend, onP
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   card: {
     backgroundColor: colors.bg1,
     borderRadius: radius.md,

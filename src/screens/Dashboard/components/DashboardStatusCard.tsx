@@ -4,6 +4,7 @@ import { FontAwesome5 as Icon } from '@expo/vector-icons';
 import { colors } from '../../../theme/colors';
 import { spacing, radius } from '../../../theme/spacing';
 import { typeScale, typography } from '../../../theme/typography';
+import { useThemedStyles } from '@/theme/readability';
 
 export interface DashboardStatusRow {
   id: string;
@@ -21,6 +22,7 @@ interface Props {
 }
 
 export default function DashboardStatusCard({ title, rows, tone = 'normal' }: Props) {
+  const styles = useThemedStyles(baseStyles);
   if (rows.length === 0) return null;
 
   const isWarning = tone === 'warning';
@@ -64,7 +66,7 @@ export default function DashboardStatusCard({ title, rows, tone = 'normal' }: Pr
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   card: {
     backgroundColor: colors.bg1,
     borderRadius: radius.lg,

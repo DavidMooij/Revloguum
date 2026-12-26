@@ -23,6 +23,7 @@ import DatePickerField from '../../../AddEntry/components/DatePickerField';
 import { usePaymentTypeLabel } from '@/hooks/usePaymentTypeLabel';
 import PhotoAttachmentsField from '../../../components/PhotoAttachmentsField';
 import ModalDragHandle from '../../../components/ModalDragHandle';
+import { useThemedStyles } from '@/theme/readability';
 
 interface CostFormValue {
   category: CostCategory;
@@ -60,6 +61,7 @@ export default function CostEditModal({
   onClose,
   onSubmit
 }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const getPaymentTypeLabel = usePaymentTypeLabel();
   const paymentTypeById = new Map(paymentTypes.map((pt) => [pt.id, pt]));
@@ -272,7 +274,7 @@ function formatAmount(amount: number): string {
   return `CHF ${amount.toFixed(2)}`;
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   overlay: {
     flex: 1,
     justifyContent: 'flex-end',

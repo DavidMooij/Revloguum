@@ -22,10 +22,12 @@ import EncryptedImage from '@/screens/components/EncryptedImage';
 import AlertModal from '@/screens/components/AlertModal';
 import { useFeedback } from '@/screens/components/feedback/Feedbackprovider';
 import QuickFuelModal from './QuickFuelModal';
+import { useThemedStyles } from '@/theme/readability';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'OpenFuelReceipts'>;
 
 export default function OpenFuelReceiptsScreen() {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const route = useRoute<Props['route']>();
@@ -177,7 +179,7 @@ export default function OpenFuelReceiptsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg0 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   listContent: { padding: spacing.lg },

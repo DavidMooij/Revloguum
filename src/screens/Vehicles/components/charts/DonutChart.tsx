@@ -4,6 +4,7 @@ import { formatCost } from '@/utils/format';
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import Svg, { Circle, G } from 'react-native-svg';
+import { useThemedStyles } from '@/theme/readability';
 
 export interface DonutSegment {
   label: string;
@@ -20,6 +21,7 @@ interface Props {
 }
 
 export default function DonutChart({ data, size = 140, strokeWidth = 22, centerLabel, centerSub }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const total = data.reduce((sum, d) => sum + d.value, 0) || 1;
@@ -84,7 +86,7 @@ export default function DonutChart({ data, size = 140, strokeWidth = 22, centerL
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   wrapper: { flexDirection: 'row', alignItems: 'center', gap: 20 },
   center: {
     position: 'absolute',

@@ -24,6 +24,7 @@ import { usePaymentTypes } from '@/hooks/usePaymentTypes';
 import { usePaymentTypeLabel } from '@/hooks/usePaymentTypeLabel';
 import VehicleHistoryLayout from './components/VehicleHistoryLayout';
 import { encryptImagePaths, deleteEncryptedImage } from '@/security/imageEncryption';
+import { useThemedStyles } from '@/theme/readability';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'VehicleCosts'>;
 
@@ -35,6 +36,7 @@ const DATE_PRESETS: { key: DateRangePreset; label: string }[] = [
 ];
 
 export default function VehicleCostsScreen() {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const route = useRoute<Props['route']>();
@@ -387,7 +389,7 @@ export default function VehicleCostsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   filterContainer: {
     backgroundColor: colors.bg0,
     borderBottomWidth: StyleSheet.hairlineWidth,

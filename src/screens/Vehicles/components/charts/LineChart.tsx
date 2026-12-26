@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { View, Text, StyleSheet, Dimensions } from 'react-native';
 import { typography, typeScale } from '@/theme/typography';
 import Svg, { Path, Circle, Line, Text as SvgText, Defs, LinearGradient, Stop, ClipPath, Rect, G } from 'react-native-svg';
+import { useThemedStyles } from '@/theme/readability';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -40,6 +41,7 @@ export default function LineChart({
   showDots = true,
   showGrid = true
 }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const PAD_LEFT = 50;
   const PAD_RIGHT = 12;
@@ -171,7 +173,7 @@ export default function LineChart({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   wrapper: { gap: 6 },
   title: {
     ...typography.caption,

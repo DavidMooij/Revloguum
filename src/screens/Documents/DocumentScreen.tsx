@@ -8,10 +8,12 @@ import { colors } from '../../theme/colors';
 import { spacing } from '../../theme/spacing';
 import ScreenHeader from '../components/ScreenHeader';
 import DocumentSection from '../components/documents/DocumentSection';
+import { useThemedStyles } from '@/theme/readability';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Documents'>;
 
 export default function DocumentScreen() {
+  const styles = useThemedStyles(baseStyles);
   const insets = useSafeAreaInsets();
   const route = useRoute<Props['route']>();
   const { vehicleId, ownerType, ownerId, title } = route.params;
@@ -26,7 +28,7 @@ export default function DocumentScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg0 },
   scroll: { padding: spacing.lg, paddingBottom: 80 }
 });

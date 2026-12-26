@@ -5,6 +5,7 @@ import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
 import { typography, typeScale } from '@/theme/typography';
 import PrimaryButton from './PrimaryButton';
+import { useThemedStyles } from '@/theme/readability';
 
 interface Props {
   visible: boolean;
@@ -16,6 +17,7 @@ interface Props {
 const pad = (value: number) => String(value).padStart(2, '0');
 
 export default function TimePickerModal({ visible, value, onSave, onClose }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const [hours, setHours] = useState(18);
   const [minutes, setMinutes] = useState(0);
@@ -129,7 +131,7 @@ export default function TimePickerModal({ visible, value, onSave, onClose }: Pro
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.7)',

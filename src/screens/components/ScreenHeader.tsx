@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { FontAwesome5 as Icon } from '@expo/vector-icons';
 import { colors } from '../../theme/colors';
-import { readableColor, readableSize, readableTouchSize } from '../../theme/readability';
+import { readableColor, readableSize, readableTouchSize, useThemedStyles } from '../../theme/readability';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import { useAppStore } from '../../store/appStore';
@@ -17,6 +17,7 @@ interface Props {
 }
 
 export default function ScreenHeader({ title, subtitle, showBack, rightElement }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const readabilityMode = useAppStore((s) => s.readabilityMode);
@@ -86,7 +87,7 @@ export default function ScreenHeader({ title, subtitle, showBack, rightElement }
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: {
     backgroundColor: colors.bg0,
     paddingHorizontal: spacing.lg,

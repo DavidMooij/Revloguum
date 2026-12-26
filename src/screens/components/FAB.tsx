@@ -4,6 +4,7 @@ import Animated, { useSharedValue, useAnimatedStyle, withSpring } from 'react-na
 import { FontAwesome5 as Icon } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../../theme/colors';
+import { useThemedStyles } from '@/theme/readability';
 
 interface Props {
   onPress: () => void;
@@ -13,6 +14,7 @@ interface Props {
 const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
 
 export default function FAB({ onPress, icon = 'plus' }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const insets = useSafeAreaInsets();
   const scale = useSharedValue(1);
 
@@ -42,7 +44,7 @@ export default function FAB({ onPress, icon = 'plus' }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   fab: {
     position: 'absolute',
     right: 20,

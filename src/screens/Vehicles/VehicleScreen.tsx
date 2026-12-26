@@ -16,6 +16,7 @@ import { SQLiteTimelineRepo } from '../../data/repositories/SQLiteTimelineRepo';
 import VehicleGarageCard from './components/VehicleGarageCard';
 import AddVehicleCard from './components/AddVehicleCard';
 import type { Vehicle } from '../../domain/entities/Vehicle';
+import { useThemedStyles } from '@/theme/readability';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -30,6 +31,7 @@ interface VehicleStats {
 }
 
 export default function VehicleScreen() {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<Nav>();
@@ -128,7 +130,7 @@ export default function VehicleScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg0 },
   header: {
     paddingHorizontal: spacing.lg,

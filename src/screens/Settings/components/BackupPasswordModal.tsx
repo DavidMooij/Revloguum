@@ -7,6 +7,7 @@ import PrimaryButton from '@/screens/components/PrimaryButton';
 import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
 import { typography, typeScale } from '@/theme/typography';
+import { useThemedStyles } from '@/theme/readability';
 
 const MIN_PASSWORD_LENGTH = 8;
 
@@ -32,6 +33,7 @@ function passwordScore(password: string): number {
 }
 
 export default function BackupPasswordModal({ visible, mode, busy = false, error, warning, onCancel, onSubmit }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const [password, setPassword] = useState('');
@@ -185,7 +187,7 @@ export default function BackupPasswordModal({ visible, mode, busy = false, error
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   overlay: {
     flex: 1,
     justifyContent: 'center',

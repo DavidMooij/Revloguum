@@ -4,6 +4,7 @@ import { FontAwesome5 as Icon } from '@expo/vector-icons';
 import Svg, { Circle } from 'react-native-svg';
 import { colors } from '@/theme/colors';
 import { haptic } from '@/utils/haptics';
+import { useThemedStyles } from '@/theme/readability';
 
 const HOLD_DURATION_MS = 450;
 const BUTTON_SIZE = 54;
@@ -21,6 +22,7 @@ interface Props {
 }
 
 export default function FuelActionButton({ onTap, onHold, accessibilityLabel, style }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const progress = useRef(new Animated.Value(0)).current;
   const scale = useRef(new Animated.Value(1)).current;
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -106,7 +108,7 @@ export default function FuelActionButton({ onTap, onHold, accessibilityLabel, st
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: {
     position: 'absolute',
     width: RING_SIZE,

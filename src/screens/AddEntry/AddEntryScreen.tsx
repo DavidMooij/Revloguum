@@ -28,10 +28,12 @@ import { encryptImagePaths } from '@/security/imageEncryption';
 import { useFeedback } from '../components/feedback/Feedbackprovider';
 import { SQLiteDocumentRepo } from '../../data/repositories/SQLiteDocumentRepo';
 import PhotoAttachmentsField from '../components/PhotoAttachmentsField';
+import { useThemedStyles } from '@/theme/readability';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'AddEntry'>;
 
 export default function AddEntryScreen() {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -304,7 +306,7 @@ export default function AddEntryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg0 },
   scroll: { padding: spacing.lg, gap: spacing.xl, paddingBottom: 40 },
   sectionLabel: { marginBottom: spacing.sm },

@@ -11,6 +11,7 @@ import { typography, typeScale } from '../../../theme/typography';
 import DatePickerField from '../../AddEntry/components/DatePickerField';
 import DocumentPagesEditor from './DocumentPagesEditor';
 import ModalDragHandle from '../ModalDragHandle';
+import { useThemedStyles } from '@/theme/readability';
 
 interface Props {
   visible: boolean;
@@ -24,6 +25,7 @@ interface Props {
 }
 
 export default function DocumentEditorModal({ visible, document, vehicleId, ownerType, ownerId, onClose, onSaved, onError }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const [documentTitle, setDocumentTitle] = useState('');
   const [category, setCategory] = useState('');
@@ -149,7 +151,7 @@ export default function DocumentEditorModal({ visible, document, vehicleId, owne
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   modalOverlay: {
     flex: 1,
     justifyContent: 'flex-end',

@@ -21,11 +21,13 @@ import ScreenHeader from '../components/ScreenHeader';
 import { vehicleTypeIcon } from '@/utils/vehicleType';
 import EncryptedImage from '../components/EncryptedImage';
 import VehicleNavGrid from './components/VehicleNavGrid';
+import { useThemedStyles } from '@/theme/readability';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'VehicleDetail'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 export default function VehicleDetailScreen() {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<Nav>();
@@ -115,7 +117,7 @@ export default function VehicleDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg0 },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   body: { flex: 1, paddingHorizontal: spacing.md },

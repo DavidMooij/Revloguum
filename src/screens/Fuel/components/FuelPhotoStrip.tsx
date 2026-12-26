@@ -7,6 +7,7 @@ import { MAX_FUEL_RECEIPT_PHOTOS } from '@/domain/entities/OpenFuelReceipt';
 import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
 import { typography, typeScale } from '@/theme/typography';
+import { useThemedStyles } from '@/theme/readability';
 
 interface Props {
   photoPaths: string[];
@@ -17,6 +18,7 @@ interface Props {
 }
 
 export default function FuelPhotoStrip({ photoPaths, adding = false, allowAdd = true, onAdd, onPressPhoto }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const canAdd = allowAdd && photoPaths.length < MAX_FUEL_RECEIPT_PHOTOS && !adding;
 
@@ -53,7 +55,7 @@ export default function FuelPhotoStrip({ photoPaths, adding = false, allowAdd = 
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   section: { gap: spacing.xs },
   label: { ...typography.overline },
   row: { gap: spacing.sm, paddingVertical: spacing.xs },
