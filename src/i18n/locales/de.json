@@ -819,6 +819,7 @@
     "add": "Hinzufügen",
     "deleteType": "\"%s\" löschen?",
     "deleteTypeMessage": "Einträge mit diesem Typ behalten ihre Daten.",
+    "inUse": "Dieser Servicetyp wird von bestehenden Einträgen oder Service-Intervallen verwendet und kann nicht gelöscht werden.",
     "oil": "Ölwechsel",
     "chain": "Kette schmieren",
     "wash": "Waschen",
@@ -846,7 +847,7 @@
     "add": "Hinzufügen",
     "deleteType": "\"%s\" löschen?",
     "deleteTypeMessage": "Zahlungseinträge mit diesem Typ behalten ihre Daten.",
-    "inUse": "Dieser Payment-Typ wird bei bestehenden Kosten verwendet und kann nicht gelöscht werden."
+    "inUse": "Dieser Zahlungstyp wird von bestehenden Kosten oder Zahlungsintervallen verwendet und kann nicht gelöscht werden."
   },
   "chart": {
     "notEnoughData": "Nicht genügend Daten"

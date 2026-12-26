@@ -818,6 +818,7 @@
     "add": "Add",
     "deleteType": "Delete \"%s\"?",
     "deleteTypeMessage": "Entries using this type will keep their data.",
+    "inUse": "This service type is used by existing entries or service intervals and cannot be deleted.",
     "oil": "Oil change",
     "chain": "Chain lube",
     "wash": "Wash",
@@ -845,7 +846,7 @@
     "add": "Add",
     "deleteType": "Delete \"%s\"?",
     "deleteTypeMessage": "Payment entries using this type will keep their data.",
-    "inUse": "This payment type is used by existing costs and cannot be deleted."
+    "inUse": "This payment type is used by existing costs or payment intervals and cannot be deleted."
   },
   "chart": {
     "notEnoughData": "Not enough data"

@@ -9,6 +9,7 @@ import { spacing, radius } from '../../theme/spacing';
 import { useServiceTypes } from '../../hooks/useServiceTypes';
 import { useServiceTypeLabel } from '../../hooks/useServiceTypeLabel';
 import type { ServiceType } from '../../domain/entities/ServiceType';
+import { ServiceTypeInUseError } from '../../domain/repositories/IServiceTypeRepo';
 import ScreenHeader from '../components/ScreenHeader';
 import PrimaryButton from '../components/PrimaryButton';
 import Divider from '../components/Divider';
@@ -194,7 +195,15 @@ export default function ManageServiceTypesScreen() {
             label: t('common.delete'),
             variant: 'danger',
             onPress: async () => {
-              if (deleteTarget) await deleteServiceType(deleteTarget.id);
+              if (!deleteTarget) return;
+              try {
+                await deleteServiceType(deleteTarget.id);
+                setDeleteTarget(null);
+              } catch (error) {
+                setDeleteTarget(null);
+                haptic.error();
+                setErrorAlert(error instanceof ServiceTypeInUseError ? t('serviceTypes.inUse') : t('common.unexpectedError'));
+              }
             }
           }
         ]}

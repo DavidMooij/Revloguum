@@ -26,7 +26,11 @@ function rowToEntity(row: PaymentTypeRow): PaymentType {
 }
 
 export class SQLitePaymentTypeRepo implements IPaymentTypeRepo {
-  constructor(private db: SQLite.SQLiteDatabase) {}
+  private db: SQLite.SQLiteDatabase;
+
+  constructor(db: SQLite.SQLiteDatabase) {
+    this.db = db;
+  }
 
   async getAll(): Promise<PaymentType[]> {
     const rows = await this.db.getAllAsync<PaymentTypeRow>(

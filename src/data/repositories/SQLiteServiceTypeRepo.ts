@@ -1,5 +1,5 @@
 import type * as SQLite from 'expo-sqlite';
-import type { IServiceTypeRepo } from '../../domain/repositories/IServiceTypeRepo';
+import { ServiceTypeInUseError, type IServiceTypeRepo } from '../../domain/repositories/IServiceTypeRepo';
 import type { ServiceType, CreateServiceTypeInput } from '../../domain/entities/ServiceType';
 import { generateUUID } from '../../utils/uuid';
 
@@ -26,7 +26,11 @@ function rowToEntity(row: ServiceTypeRow): ServiceType {
 }
 
 export class SQLiteServiceTypeRepo implements IServiceTypeRepo {
-  constructor(private db: SQLite.SQLiteDatabase) {}
+  private db: SQLite.SQLiteDatabase;
+
+  constructor(db: SQLite.SQLiteDatabase) {
+    this.db = db;
+  }
 
   async getAll(): Promise<ServiceType[]> {
     const rows = await this.db.getAllAsync<ServiceTypeRow>(
@@ -91,6 +95,38 @@ export class SQLiteServiceTypeRepo implements IServiceTypeRepo {
   }
 
   async delete(id: string): Promise<void> {
+    const usage = await this.db.getFirstAsync<{ count: number }>(
+      `SELECT COUNT(*) AS count
+       FROM service_entries
+       WHERE service_type_id = ?;`,
+      [id]
+    );
+
+    if ((usage?.count ?? 0) > 0) {
+      throw new ServiceTypeInUseError();
+    }
+
+    const intervalRows = await this.db.getAllAsync<{ service_intervals: string | null }>(
+      `SELECT service_intervals
+       FROM vehicles
+       WHERE service_intervals IS NOT NULL;`
+    );
+    const usedInInterval = intervalRows.some((row) => {
+      try {
+        const intervals: unknown = JSON.parse(row.service_intervals ?? '[]');
+        return (
+          Array.isArray(intervals) &&
+          intervals.some((interval) => interval && typeof interval === 'object' && (interval as { serviceTypeId?: string }).serviceTypeId === id)
+        );
+      } catch {
+        return false;
+      }
+    });
+
+    if (usedInInterval) {
+      throw new ServiceTypeInUseError();
+    }
+
     await this.db.runAsync(
       `DELETE FROM service_types
       WHERE id = ?

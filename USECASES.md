@@ -634,7 +634,7 @@ After deletion the vehicle odometer is recalculated from the purchase baseline a
 - While editing the name and icon can be changed.
 - A confirmation is required before deletion.
 - Non-deletable system types are protected against accidental changes.
-- A custom service type used by existing service entries cannot be deleted.
+- A custom service type used by existing service entries or service intervals cannot be deleted; the app shows a clear message instead of failing.
 - If save or delete fails, the existing type remains unchanged.
 
 ### UC-073: View and manage payment types
