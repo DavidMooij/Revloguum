@@ -359,6 +359,17 @@ function checkTypeScript() {
   else fail('TypeScript', tail(`${result.stdout}\n${result.stderr}`));
 }
 
+function checkExpoDoctor() {
+  const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
+  const result = run(npx, ['--yes', 'expo-doctor'], { timeout: 180000 });
+  if (result.status === 0) {
+    const summary = /(\d+\/\d+ checks passed\. No issues detected!|\d+\/\d+ checks passed)/.exec(result.stdout)?.[1] ?? 'passed';
+    pass('Expo Doctor', summary);
+  } else {
+    fail('Expo Doctor', tail(`${result.stdout}\n${result.stderr}`));
+  }
+}
+
 function checkDependencyAudit() {
   const result = run(NPM, ['audit', '--omit=dev', '--json'], { timeout: 120000 });
   let data;
@@ -402,6 +413,7 @@ checkScreenshots(tracked);
 checkGitleaks();
 checkTests();
 checkTypeScript();
+checkExpoDoctor();
 checkDependencyAudit();
 checkDiffWhitespace();
 

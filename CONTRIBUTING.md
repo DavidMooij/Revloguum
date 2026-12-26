@@ -80,7 +80,7 @@ Run before submitting a pull request:
 npm run release:check
 ```
 
-The release check runs the unit tests, TypeScript check, locale parity and placeholder check, Markdown/image link verification, version metadata checks, screenshot metadata/wordlist checks, gitleaks (when installed), dependency audit summary, and whitespace check. The individual commands are still available:
+The release check runs the unit tests, TypeScript check, Expo Doctor, locale parity and placeholder check, Markdown/image link verification, version metadata checks, screenshot metadata/wordlist checks, gitleaks (when installed), dependency audit summary, and whitespace check. The individual commands are still available:
 
 ```bash
 npm test

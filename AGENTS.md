@@ -40,7 +40,7 @@ git diff --check
 ```
 
 - Automated tests require Node.js 22 or newer.
-- `npm run release:check` also checks version metadata, locale parity, local Markdown/image links, tracked artifacts, the screenshot wordlist, screenshot metadata, gitleaks (if installed), dependency audit summary, and whitespace.
+- `npm run release:check` also checks version metadata, locale parity, local Markdown/image links, tracked artifacts, the screenshot wordlist, screenshot metadata, gitleaks (if installed), Expo Doctor, dependency audit summary, and whitespace.
 - State clearly which checks were run and which device flows remain untested. Never imply that TypeScript compilation or unit tests replace on-device testing.
 - Do not run native builds, `adb`, or device commands just to validate a change unless the user explicitly asks.
 
