@@ -350,7 +350,6 @@ export default function AddVehicleScreen() {
             <Icon name="gas-pump" size={13} color={colors.accent} />
             <Text style={styles.sectionTitle}>{t('vehicles.tankSettings')}</Text>
           </View>
-          <Text style={styles.sectionHint}>{t('vehicles.tankSettingsHint')}</Text>
           <View style={styles.row}>
             <TextInputField
               label={t('vehicles.tankCapacity')}
@@ -474,11 +473,6 @@ const baseStyles = StyleSheet.create({
     ...typography.bodySmall,
     fontWeight: '600',
     color: colors.text0
-  },
-  sectionHint: {
-    fontSize: typeScale.captionLarge,
-    color: colors.text2,
-    marginBottom: -spacing.sm
   },
   typeSelector: {
     flexDirection: 'row',
