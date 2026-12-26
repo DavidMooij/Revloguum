@@ -937,6 +937,8 @@
     "importFolder": "Import from backup folder",
     "importFolderHint": "Restore a DB backup and its images from an auto-backup folder",
     "selectBackup": "Select a backup",
+    "selectBackupHint": "Choose a backup to restore. The newest backup is listed first.",
+    "newestBackup": "Newest",
     "noFolderBackups": "No DB backups found in the folder.",
     "importSuccessTitle": "Import successful",
     "exportRunningTitle": "Backup running",

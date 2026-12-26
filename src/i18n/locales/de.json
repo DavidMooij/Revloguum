@@ -938,6 +938,8 @@
     "importFolder": "Aus Backup-Ordner importieren",
     "importFolderHint": "DB-Backup und Bilder aus einem Auto-Backup-Ordner wiederherstellen",
     "selectBackup": "Backup auswählen",
+    "selectBackupHint": "Wähle ein Backup zum Wiederherstellen. Das neueste Backup steht oben.",
+    "newestBackup": "Neuestes",
     "noFolderBackups": "Keine DB-Backups im Ordner gefunden.",
     "importSuccessTitle": "Import erfolgreich",
     "exportRunningTitle": "Backup läuft",

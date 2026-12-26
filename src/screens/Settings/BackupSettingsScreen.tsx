@@ -540,11 +540,22 @@ export default function BackupSettingsScreen() {
         title={t('backup.selectBackup')}
         actions={[{ label: t('common.cancel'), variant: 'secondary', onPress: () => {} }]}
       >
+        <Text style={styles.backupListHint}>{t('backup.selectBackupHint')}</Text>
         <ScrollView style={styles.backupList} showsVerticalScrollIndicator={false}>
-          {(folderBackups ?? []).map((backup) => (
-            <TouchableOpacity key={backup.uri} style={styles.backupItem} onPress={() => selectFolderBackup(backup)}>
-              <Icon name="database" size={13} color={colors.accentText} />
-              <Text style={styles.backupItemText}>{backupNameToLabel(backup.name)}</Text>
+          {(folderBackups ?? []).map((backup, index) => (
+            <TouchableOpacity
+              key={backup.uri}
+              style={styles.backupItem}
+              onPress={() => selectFolderBackup(backup)}
+              activeOpacity={0.75}
+              accessibilityRole="button"
+              accessibilityLabel={`${t('backup.selectBackup')}: ${backupNameToLabel(backup.name)}`}
+            >
+              <Text style={styles.backupItemText} numberOfLines={1}>
+                {backupNameToLabel(backup.name)}
+              </Text>
+              {index === 0 ? <Text style={styles.backupNewestBadge}>{t('backup.newestBackup')}</Text> : null}
+              <Icon name="chevron-right" size={11} color={colors.text2} />
             </TouchableOpacity>
           ))}
         </ScrollView>
@@ -712,9 +723,32 @@ const baseStyles = StyleSheet.create({
   cancelRunText: { ...typography.caption, color: colors.text1, fontWeight: '600' },
   fieldLabel: { ...typography.overline, marginBottom: spacing.xs },
   fieldSpacing: { marginTop: spacing.lg },
-  backupList: { maxHeight: 260, alignSelf: 'stretch' },
-  backupItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.md, minHeight: 44 },
-  backupItemText: { ...typography.bodyMedium, color: colors.text0 },
+  backupListHint: { ...typography.bodySmall, color: colors.text2, alignSelf: 'stretch', marginBottom: spacing.xs },
+  backupList: { maxHeight: 300, alignSelf: 'stretch' },
+  backupItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    minHeight: 56,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    marginBottom: spacing.sm,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border1,
+    backgroundColor: colors.bg3
+  },
+  backupItemText: { ...typography.bodyMediumStrong, color: colors.text0, flex: 1 },
+  backupNewestBadge: {
+    fontSize: typeScale.overline,
+    fontWeight: '700',
+    color: colors.accentText,
+    backgroundColor: colors.accentMuted,
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    overflow: 'hidden'
+  },
   autoStatus: { ...typography.bodySmall, color: colors.text2, marginTop: spacing.md },
   autoWarning: { ...typography.bodySmall, color: colors.warningText, fontWeight: '600', marginTop: spacing.xs }
 });
