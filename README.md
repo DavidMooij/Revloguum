@@ -41,39 +41,41 @@ The APK is distributed directly through GitHub and is not available from Google 
 		<td align="center" width="33%">
 			<img src="assets/screenshots/dashboard.jpg" width="240" alt="Dashboard with vehicle status, last fuel entry, and upcoming tasks"><br>
 			<strong>Dashboard</strong><br>
-			<sub>Last fuel entry, due services, payments, and quick fuel access.</sub>
+			<sub>Last fuel entry, open receipt hint, odometer, overdue services, upcoming payments, and quick fuel access.</sub>
 		</td>
 		<td align="center" width="33%">
 			<img src="assets/screenshots/garage.jpg" width="240" alt="Garage with vehicle photo, odometer, and navigation tiles"><br>
 			<strong>Garage</strong><br>
-			<sub>Swipe between vehicles and open service, fuel, payment, or statistics views.</sub>
+			<sub>Swipe between vehicles and jump into services, timeline, payments, or analytics.</sub>
 		</td>
 		<td align="center" width="33%">
-			<img src="assets/screenshots/service-history.jpg" width="240" alt="Filterable service history with an add button"><br>
-			<strong>Service history</strong><br>
-			<sub>Search and filter maintenance records, notes, costs, and service types.</sub>
+			<img src="assets/screenshots/timeline.jpg" width="240" alt="Vehicle timeline with mixed fuel, service, cost, and odometer entries"><br>
+			<strong>Timeline</strong><br>
+			<sub>Chronological history across fuel, services, costs, and manual odometer readings.</sub>
 		</td>
 	</tr>
 	<tr>
-		<td align="center">
-					   <img src="assets/screenshots/payment-history.jpg" width="240" alt="Payment history with totals and cost entries"><br>
-			<strong>Payment history</strong><br>
-			<sub>Review ownership costs and their attached photos.</sub>
+		<td align="center" width="33%">
+			<img src="assets/screenshots/service-history.jpg" width="240" alt="Filterable service history with an add button"><br>
+			<strong>Service history</strong><br>
+			<sub>Search and filter maintenance records, grouped workshop visits, notes, costs, and service types.</sub>
+		</td>
+		<td align="center" width="33%">
+			<img src="assets/screenshots/vehicle-management.jpg" width="240" alt="Vehicle management with fuel history, intervals, documents, and open receipts"><br>
+			<strong>Vehicle management</strong><br>
+			<sub>Fuel history, service intervals, payment intervals, documents, and open fuel receipts in one place.</sub>
 		</td>
 		<td align="center" width="33%">
 			<img src="assets/screenshots/statistics.jpg" width="240" alt="Vehicle statistics with metrics and cost charts"><br>
 			<strong>Statistics</strong><br>
-			<sub>Compare fuel, mileage, service, payment, and cost trends.</sub>
-		</td>
-		<td align="center" width="33%">
-			<img src="assets/screenshots/settings.jpg" width="240" alt="Settings with exports, type management, and preferences"><br>
-			<strong>Settings</strong><br>
-			<sub>Manage types, protected backups, PDF reports, reminders, and accessibility.</sub>
+			<sub>Compare fuel, mileage, service, payment, and cost trends, including cost per km.</sub>
 		</td>
 	</tr>
 </table>
 
 Screenshots show the English interface. Revloguum also includes a complete German interface. Vehicle photos and values shown here are demonstration data.
+
+See [SCREENSHOTS.md](SCREENSHOTS.md) for the full gallery with descriptions.
 
 ## Features
 
@@ -170,6 +172,7 @@ The automated tests currently cover backup streaming, backup record/table handli
 ## Documentation
 
 - [USECASES.md](USECASES.md): detailed functional use cases and limitations
+- [SCREENSHOTS.md](SCREENSHOTS.md): full screenshot gallery with descriptions
 - [SECURITY.md](SECURITY.md): privacy, data handling, security model, limitations, and reporting process
 - [CONTRIBUTING.md](CONTRIBUTING.md): setup, architecture, coding rules, and validation
 - [.github/copilot-instructions.md](.github/copilot-instructions.md): project-wide coding-agent guidance
