@@ -106,6 +106,7 @@ The roadmap reflects current priorities and may change as implementation and tes
 - **Connected vehicles:** Explore how Revloguum could connect to vehicles through CAN bus, OBD-II, manufacturer interfaces, or other suitable protocols, and discover which useful integrations are technically feasible, safe, and legally viable.
 - **OCR at the pump:** Explore on-device recognition that reads the odometer from a photo first and later the pump display (litres, price) to prefill the fuel form. Recognized values stay editable and are confirmed by the user.
 - **Detailed tyre analysis:** Explore a dedicated tyre model with tyre sets, position, season, tread depth, age and cost instead of deriving everything from "tyre change" service entries.
+- **Private trip journal:** Explore a private, local-only journal for rides and moments with photos, notes and optional locations.
 - **Units and currencies:** Explore kilometres/miles and currency preferences without silently relabelling stored values; define whether values are converted or only displayed differently.
 - **Performance improvements (optional):** Consider faster image loading and reducing delays when opening the app or individual records.
 
