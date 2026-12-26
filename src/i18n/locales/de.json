@@ -643,7 +643,7 @@
     "imageEncryption": "Bildverschlüsselung",
     "imageEncryptionHint": "AES-256-GCM - immer aktiv",
     "networkAccess": "Netzwerkzugriff",
-    "networkAccessHint": "Keine Netzwerkberechtigungen angefordert",
+    "networkAccessHint": "Kein Backend oder Tracking",
     "analytics": "Analyse & Telemetrie",
     "analyticsHint": "Vollständig deaktiviert - kein Tracking",
     "clearViewMode": "Klare Sicht",

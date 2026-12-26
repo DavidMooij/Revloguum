@@ -3,16 +3,20 @@ import assert from 'node:assert/strict';
 import {
   BACKUP_FRAME_PREFIX_BYTES,
   BACKUP_HEADER_BYTES,
+  BACKUP_MIN_ITERATIONS,
   BACKUP_TAG_BYTES,
   BackupStreamError,
+  createBackupStreamHeader,
+  decodeBackupStreamHeader,
   decryptBackupStream,
+  encodeBackupStreamHeader,
   encryptBackupStream,
   looksLikeBackupStream
 } from '../src/domain/services/backupStreamFormat.ts';
 
 const subtle = globalThis.crypto.subtle;
 const PASSWORD = 'correct horse battery staple';
-const ITERATIONS = 100000;
+const ITERATIONS = BACKUP_MIN_ITERATIONS;
 
 function randomBytes(length: number): Uint8Array {
   return crypto.getRandomValues(new Uint8Array(length));
@@ -199,4 +203,16 @@ test('rejects a missing final marker', async () => {
   assert.equal(tampered[finalFlagOffset], 1);
   tampered[finalFlagOffset] = 0;
   await rejects(tampered);
+});
+
+test('rejects headers below the minimum PBKDF2 iteration count', () => {
+  assert.throws(() => createBackupStreamHeader(randomBytes, BACKUP_MIN_ITERATIONS - 1), BackupStreamError);
+
+  const header = createBackupStreamHeader(randomBytes, BACKUP_MIN_ITERATIONS);
+  const bytes = encodeBackupStreamHeader(header);
+  assert.equal(decodeBackupStreamHeader(bytes).ok, true);
+
+  const weak = new Uint8Array(bytes);
+  new DataView(weak.buffer, weak.byteOffset, weak.byteLength).setUint32(12, BACKUP_MIN_ITERATIONS - 1);
+  assert.deepEqual(decodeBackupStreamHeader(weak), { ok: false, reason: 'invalid' });
 });

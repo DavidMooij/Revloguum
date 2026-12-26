@@ -16,8 +16,7 @@
         "backgroundColor": "#000000"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.veruum.Revloguum",
-      "permissions": ["android.permission.RECORD_AUDIO"]
+      "package": "com.veruum.Revloguum"
     },
     "web": {
       "favicon": "./assets/image.png"
@@ -49,7 +48,8 @@
         "expo-image-picker",
         {
           "photosPermission": "Revloguum uses selected photos for vehicle images, service records, and document pages.",
-          "cameraPermission": "Revloguum uses your camera to photograph service records, document pages, and fuel receipts."
+          "cameraPermission": "Revloguum uses your camera to photograph service records, document pages, and fuel receipts.",
+          "microphonePermission": false
         }
       ],
       [

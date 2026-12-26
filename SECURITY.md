@@ -49,7 +49,7 @@ Relevant code: [imageEncryption.ts](src/security/imageEncryption.ts) and [SQLite
 
 - Backup code is intended to include database records and referenced media and document pages.
 - Backup export code is intended to fail when a referenced vehicle, service, cost, or document image cannot be read instead of silently omitting it.
-- The current implementation requests a 32-byte random salt and uses PBKDF2-HMAC-SHA256 with 650,000 iterations to derive a 256-bit key from the user's password.
+- The current implementation requests a 32-byte random salt and uses PBKDF2-HMAC-SHA256 with 650,000 iterations to derive a 256-bit key from the user's password. Header decoding is intended to reject iteration counts below 600,000 and above 5,000,000.
 - The legacy JSON envelope uses AES-256-GCM with a requested fresh 12-byte IV. The streaming container is intended to use a random 8-byte nonce prefix from the header plus the block index as the 12-byte nonce, and to authenticate the header bytes, block index, and final-block flag as additional data.
 - Backup image files are intended to be namespaced by the backup key generation. Files and manifests of older key generations are intended to be kept while retained database backups still reference them.
 - Import code attempts to reject an invalid envelope, wrong password, authentication failure, or malformed core data before committing records. It also attempts to skip missing or unreadable optional images and invalid optional notes and to report them in the completion summary.
@@ -97,6 +97,7 @@ The current source code contains no Revloguum account system, advertising SDK, a
 
 - Camera access is intended to be requested when the user chooses to capture a vehicle, service, cost, or fuel-receipt photo, or a document page, including when the optional cold-start fuel camera is enabled.
 - Photo-library access is intended to be used when the user selects a vehicle, service, or cost photo, or a document page through the platform picker.
+- The app is not intended to request microphone or audio-recording permission.
 - Notification permission may be requested for enabled service/payment reminders. Open-fuel-receipt reminders are intended not to request it themselves and to be skipped without it. The operating system controls lock-screen visibility.
 - The system document picker and sharing interface are intended to be used for user-directed backup and report operations.
 
@@ -150,11 +151,11 @@ The repository currently has limited automated tests for backup primitives, but 
 
 ## Dependency Advisory Status
 
-As of 2026-10-13, `npm audit --omit=dev` reports 28 transitive advisories: 8 moderate and 20 high.
+As of 2026-12-26, `npm audit --omit=dev` reports 8 transitive advisories: 5 moderate and 3 high.
 
-- High-severity findings affect `braces` through Metro, `image-size` through Metro/Expo tooling, and `node-forge` through Expo tooling.
-- Moderate findings include `uuid` through Xcode/Expo configuration tooling.
-- `npm audit fix --force` proposes an incompatible Expo downgrade and must not be applied blindly.
+- High-severity findings affect `domutils` and `image-size` through Expo/React Native tooling.
+- Moderate findings affect `css-what`, `css-select` and `minimatch` through `react-native-svg`, `@expo/fingerprint` / Expo tooling.
+- `npm audit fix --force` proposes breaking downgrades (for example `react-native-svg` 10 or `expo` 52) and must not be applied blindly.
 
 These are upstream transitive dependencies rather than application-owned cryptographic code, but they still require review before a production binary release. Update only to versions supported by the active Expo SDK, run native regression tests after upgrading, and rerun the audit. Do not process untrusted project assets with affected build tooling.
 

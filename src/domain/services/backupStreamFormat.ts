@@ -19,7 +19,7 @@ export const BACKUP_FRAME_PREFIX_BYTES = 5;
 export const BACKUP_BLOCK_BYTES = 4 * 1024 * 1024;
 export const BACKUP_MAX_BLOCK_BYTES = 16 * 1024 * 1024;
 export const BACKUP_DEFAULT_ITERATIONS = 650000;
-export const BACKUP_MIN_ITERATIONS = 100000;
+export const BACKUP_MIN_ITERATIONS = 600000;
 export const BACKUP_MAX_ITERATIONS = 5000000;
 
 /** Header KDF identifiers. Only PBKDF2-HMAC-SHA256 exists today; Argon2id can follow without a format break. */

@@ -9,7 +9,7 @@
  *   file = JSON { version, salt, iv, data }
  *
  * PBKDF2-HMAC-SHA256: 650,000 iterations
- * (OWASP recommendation: 600,000+)
+ * Header validation accepts 600,000 to 5,000,000 iterations.
  */
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
