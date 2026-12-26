@@ -16,7 +16,6 @@ import { SQLiteServiceEntryRepo } from '../../data/repositories/SQLiteServiceEnt
 import { SQLiteServiceTypeRepo } from '../../data/repositories/SQLiteServiceTypeRepo';
 import { SQLiteVehicleRepo } from '../../data/repositories/SQLiteVehicleRepo';
 import type { FuelEntry } from '../../domain/entities/FuelEntry';
-import type { VehicleCost } from '../../domain/entities/VehicleCost';
 import { SQLiteFuelRepo as FuelRepo } from '../../data/repositories/SQLiteFuelRepo';
 import { haptic } from '@/utils/haptics';
 import QuickFuelModal from '../Fuel/QuickFuelModal';
@@ -106,10 +105,11 @@ function computeFuelConsumption(entry: FuelEntry | null, previous: FuelEntry | n
   return (entry.liters / km) * 100;
 }
 
-function computeMonthCost(costs: VehicleCost[], now: Date = new Date()): number {
-  const start = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
-  const end = new Date(now.getFullYear(), now.getMonth() + 1, 1).getTime();
-  return costs.reduce((sum, cost) => (cost.dateTs >= start && cost.dateTs < end ? sum + cost.amount : sum), 0);
+function currentMonthRange(now: Date = new Date()): { startTs: number; endTs: number } {
+  return {
+    startTs: new Date(now.getFullYear(), now.getMonth(), 1).getTime(),
+    endTs: new Date(now.getFullYear(), now.getMonth() + 1, 1).getTime()
+  };
 }
 
 function computeNextServiceScore(status: {
@@ -177,17 +177,18 @@ export default function DashboardScreen() {
       return;
     }
 
-    const [fuelEntries, paymentHistory, paymentIntervals] = await Promise.all([
+    const { startTs, endTs } = currentMonthRange();
+    const [fuelEntries, paymentHistory, paymentIntervals, monthCost] = await Promise.all([
       fuelRepo.fetchFiltered({ vehicleId, limit: 3 }),
       costRepo.getHistory(vehicleId),
-      costRepo.getIntervals(vehicleId)
+      costRepo.getIntervals(vehicleId),
+      costRepo.getTotalCostBetween(vehicleId, startTs, endTs)
     ]);
 
     const [lastFuel = null, previousFuel = null, fuelBeforePrevious = null] = fuelEntries;
     const fuelConsumption = computeFuelConsumption(lastFuel, previousFuel);
     const previousConsumption = computeFuelConsumption(previousFuel, fuelBeforePrevious);
     const fuelConsumptionTrend = fuelConsumption !== null && previousConsumption !== null ? fuelConsumption - previousConsumption : null;
-    const monthCost = computeMonthCost(paymentHistory);
     const odometerStandTs = (await readLatestOdometerUpdateTs(db, vehicleId)) ?? vehicle.createdAt;
 
     const paymentDue = computePaymentDueSummary({
@@ -672,13 +673,13 @@ export default function DashboardScreen() {
         <TouchableOpacity
           style={styles.costLine}
           onPress={() =>
-            navigation.navigate('VehicleCosts', {
+            navigation.navigate('VehicleStats', {
               vehicleId: activeVehicle.id
             })
           }
           activeOpacity={0.8}
           accessibilityRole="button"
-          accessibilityLabel={t('dashboard.openCosts')}
+          accessibilityLabel={t('dashboard.openAnalytics')}
         >
           <View style={styles.costLineIcon}>
             <Icon name="wallet" size={11} color={colors.text2} />

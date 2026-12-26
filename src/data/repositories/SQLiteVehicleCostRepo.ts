@@ -32,7 +32,11 @@ export interface UpsertPaymentIntervalInput {
 }
 
 export class SQLiteVehicleCostRepo {
-  constructor(private db: SQLite.SQLiteDatabase) {}
+  private db: SQLite.SQLiteDatabase;
+
+  constructor(db: SQLite.SQLiteDatabase) {
+    this.db = db;
+  }
 
   async insert(input: CreateVehicleCostInput): Promise<VehicleCost> {
     const id = generateUUID();
@@ -91,6 +95,26 @@ export class SQLiteVehicleCostRepo {
       [vehicleId]
     );
     return rows.map((row) => this.rowToEntity(row));
+  }
+
+  async getTotalCostBetween(vehicleId: string, startTs: number, endTs: number): Promise<number> {
+    const row = await this.db.getFirstAsync<{ total: number | null }>(
+      `SELECT
+         COALESCE((
+           SELECT SUM(cost) FROM fuel_entries
+           WHERE vehicle_id = ? AND date_ts >= ? AND date_ts < ?
+         ), 0) +
+         COALESCE((
+           SELECT SUM(cost) FROM service_entries
+           WHERE vehicle_id = ? AND date_ts >= ? AND date_ts < ?
+         ), 0) +
+         COALESCE((
+           SELECT SUM(amount) FROM vehicle_costs
+           WHERE vehicle_id = ? AND COALESCE(kind, 'history') = 'history' AND date_ts >= ? AND date_ts < ?
+         ), 0) AS total;`,
+      [vehicleId, startTs, endTs, vehicleId, startTs, endTs, vehicleId, startTs, endTs]
+    );
+    return row?.total ?? 0;
   }
 
   async getIntervals(vehicleId: string): Promise<VehicleCost[]> {

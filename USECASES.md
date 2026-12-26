@@ -65,7 +65,7 @@ Revloguum targets people who manage one or more vehicles and want to document se
 6. They see whether payments are overdue.
 7. They see the next upcoming recurring payment.
 8. They see a short vehicle note relevant to the odometer. If the latest odometer-bearing entry (or the vehicle creation date when none exists) is older than 30 days, the odometer card shows that date instead.
-9. A compact cost line shows the booked costs of the current month and opens the cost overview.
+9. A compact cost line shows the total booked costs of the current month across fuel, services and other costs, and opens the analytics screen.
 10. They can open any tile to go to the matching history.
 
 **Edge cases:**

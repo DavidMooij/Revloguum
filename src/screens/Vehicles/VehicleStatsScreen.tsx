@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View, Text, StyleSheet, ScrollView, Dimensions, TouchableOpacity } from 'react-native';
+import { ActivityIndicator, View, Text, StyleSheet, ScrollView, Dimensions, TouchableOpacity } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRoute } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { FontAwesome5 as Icon } from '@expo/vector-icons';
 import type { RootStackParamList } from '../../app/navigation/routes';
@@ -23,17 +23,41 @@ type Props = NativeStackScreenProps<RootStackParamList, 'VehicleStats'>;
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CHART_W = SCREEN_WIDTH - spacing.lg * 4;
+const NAVIGATION_TRANSITION_FALLBACK_MS = 400;
 
 export default function VehicleStatsScreen() {
   const styles = useThemedStyles(baseStyles);
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const insets = useSafeAreaInsets();
   const route = useRoute<Props['route']>();
+  const navigation = useNavigation<Props['navigation']>();
   const { vehicleId } = route.params;
-  const stats = useVehicleStats(vehicleId);
+  const [transitionDone, setTransitionDone] = useState(false);
   const [expandedChart, setExpandedChart] = useState<ExpandedChart>(null);
 
-  if (!stats) return null;
+  useEffect(() => {
+    const unsubscribe = navigation.addListener('transitionEnd', () => setTransitionDone(true));
+    const fallback = setTimeout(() => setTransitionDone(true), NAVIGATION_TRANSITION_FALLBACK_MS);
+    return () => {
+      clearTimeout(fallback);
+      unsubscribe();
+    };
+  }, [navigation]);
+
+  const stats = useVehicleStats(vehicleId, transitionDone);
+  const formatChartDate = (ts: number) =>
+    new Date(ts).toLocaleDateString(i18n.language, { day: '2-digit', month: 'short' });
+
+  if (!stats) {
+    return (
+      <View style={[styles.screen, { paddingTop: insets.top }]}>
+        <ScreenHeader title={t('stats.title')} showBack />
+        <View style={styles.loading}>
+          <ActivityIndicator size="large" color={colors.accent} />
+        </View>
+      </View>
+    );
+  }
 
   const {
     moto,
@@ -226,13 +250,27 @@ export default function VehicleStatsScreen() {
 
         {priceLineData.length >= 2 && (
           <ChartCard title={t('stats.gasPriceChart')} unit="CHF/L" onExpand={() => setExpandedChart('price')}>
-            <LineChart data={priceLineData} width={CHART_W} height={160} color={colors.accent} formatY={(v) => v.toFixed(2)} />
+            <LineChart
+              data={priceLineData}
+              width={CHART_W}
+              height={160}
+              color={colors.accent}
+              formatY={(v) => v.toFixed(2)}
+              formatX={formatChartDate}
+            />
           </ChartCard>
         )}
 
         {consumptionLineData.length >= 2 && (
           <ChartCard title={t('stats.consumptionChart')} unit="L/100km" onExpand={() => setExpandedChart('consumption')}>
-            <LineChart data={consumptionLineData} width={CHART_W} height={160} color={colors.accentBright} formatY={(v) => v.toFixed(1)} />
+            <LineChart
+              data={consumptionLineData}
+              width={CHART_W}
+              height={160}
+              color={colors.accentBright}
+              formatY={(v) => v.toFixed(1)}
+              formatX={formatChartDate}
+            />
           </ChartCard>
         )}
 
@@ -274,6 +312,7 @@ function ChartCard({ title, unit, children, onExpand }: { title: string; unit?: 
 
 const baseStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg0 },
+  loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: spacing.lg, paddingBottom: 60, gap: spacing.lg },
   sectionLabel: {
     ...typography.overline

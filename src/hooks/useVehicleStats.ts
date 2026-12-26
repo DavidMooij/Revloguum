@@ -181,12 +181,15 @@ export interface VehicleStatsData {
   tyreData: TyreDataPoint[];
 }
 
-export function useVehicleStats(vehicleId: string): VehicleStatsData | null {
+export function useVehicleStats(vehicleId: string, enabled = true): VehicleStatsData | null {
   const { t, i18n } = useTranslation();
   const [data, setData] = useState<VehicleStatsData | null>(null);
 
   useFocusEffect(
     useCallback(() => {
+      if (!enabled) return;
+      let cancelled = false;
+
       (async () => {
         const db = await getDatabase();
         const vehicleRepo = new SQLiteVehicleRepo(db);
@@ -196,7 +199,7 @@ export function useVehicleStats(vehicleId: string): VehicleStatsData | null {
         const paymentTypeRepo = new SQLitePaymentTypeRepo(db);
 
         const moto = await vehicleRepo.getById(vehicleId);
-        if (!moto) return;
+        if (!moto || cancelled) return;
 
         const [
           count,
@@ -285,11 +288,7 @@ export function useVehicleStats(vehicleId: string): VehicleStatsData | null {
           .filter((e: any) => e.liters > 0)
           .map((e: any) => ({
             x: e.dateTs,
-            y: parseFloat((e.cost / e.liters).toFixed(3)),
-            label: new Date(e.dateTs).toLocaleDateString(i18n.language, {
-              day: '2-digit',
-              month: 'short'
-            })
+            y: parseFloat((e.cost / e.liters).toFixed(3))
           }));
 
         const consumptionLineData: LineChartPoint[] = fuelEntries
@@ -300,11 +299,7 @@ export function useVehicleStats(vehicleId: string): VehicleStatsData | null {
             if (km <= 0) return null;
             return {
               x: e.dateTs,
-              y: parseFloat(((e.liters / km) * 100).toFixed(2)),
-              label: new Date(e.dateTs).toLocaleDateString(i18n.language, {
-                day: '2-digit',
-                month: 'short'
-              })
+              y: parseFloat(((e.liters / km) * 100).toFixed(2))
             };
           })
           .filter(Boolean) as LineChartPoint[];
@@ -348,6 +343,7 @@ export function useVehicleStats(vehicleId: string): VehicleStatsData | null {
           notes: e.notes
         }));
 
+        if (cancelled) return;
         setData({
           moto,
           count,
@@ -372,7 +368,11 @@ export function useVehicleStats(vehicleId: string): VehicleStatsData | null {
           tyreData
         });
       })();
-    }, [vehicleId, i18n.language, t])
+
+      return () => {
+        cancelled = true;
+      };
+    }, [vehicleId, i18n.language, t, enabled])
   );
 
   return data;

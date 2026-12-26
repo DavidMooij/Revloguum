@@ -41,7 +41,9 @@ export default function ExpandedChartModal({
   monthlyKmData
 }: Props) {
   const styles = useThemedStyles(baseStyles);
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const formatChartDate = (ts: number) =>
+    new Date(ts).toLocaleDateString(i18n.language, { day: '2-digit', month: 'short' });
 
   const details = getChartDetails(chart, t);
 
@@ -67,6 +69,7 @@ export default function ExpandedChartModal({
               color={colors.accent}
               unit="CHF/L"
               formatY={(value) => value.toFixed(2)}
+              formatX={formatChartDate}
               showDots
             />
           )}
@@ -78,6 +81,7 @@ export default function ExpandedChartModal({
               color={colors.accentBright}
               unit="L/100km"
               formatY={(value) => value.toFixed(1)}
+              formatX={formatChartDate}
               showDots
             />
           )}
