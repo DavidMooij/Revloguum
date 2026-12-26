@@ -386,7 +386,7 @@ export default function BackupSettingsScreen() {
           <>
             <Text style={styles.sectionLabel}>{t('backup.sectionAuto')}</Text>
 
-        <View style={styles.statusCard}>
+        <View style={[styles.statusCard, autoSettings.lastSuccessAt === null && styles.statusCardEmpty]}>
           <View style={[styles.statusIcon, autoIsOld && styles.statusIconWarning]}>
             <Icon
               name={autoIsOld ? 'exclamation-triangle' : 'shield-alt'}
@@ -394,8 +394,8 @@ export default function BackupSettingsScreen() {
               color={autoIsOld ? colors.warningText : colors.accentText}
             />
           </View>
-          <View style={styles.statusText}>
-            <Text style={styles.statusTitle}>
+          <View style={[styles.statusText, autoSettings.lastSuccessAt === null && styles.statusTextEmpty]}>
+            <Text style={[styles.statusTitle, autoSettings.lastSuccessAt === null && styles.statusTitleEmpty]}>
               {autoSettings.lastSuccessAt ? formatDateTime(autoSettings.lastSuccessAt) : t('backup.statusNever')}
             </Text>
             {autoSettings.lastSuccessBytes !== null ? (
@@ -659,23 +659,26 @@ const baseStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: spacing.md,
-    padding: spacing.lg,
+    padding: spacing.md,
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border1,
     backgroundColor: colors.bg1
   },
   statusIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.accentMuted
   },
+  statusCardEmpty: { alignItems: 'center'},
   statusIconWarning: { backgroundColor: colors.warningMuted },
   statusText: { flex: 1, gap: 2 },
+  statusTextEmpty: { flex: 0, alignItems: 'center' },
   statusTitle: { ...typography.body, fontWeight: '700', color: colors.text0 },
+  statusTitleEmpty: { textAlign: 'center' },
   statusValue: { ...typography.bodySmall, color: colors.text1 },
   statusHint: { ...typography.bodySmall, color: colors.text2, marginTop: 2 },
   statusHintWarning: { color: colors.warningText, fontWeight: '600' },
