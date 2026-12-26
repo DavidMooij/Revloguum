@@ -74,11 +74,6 @@ export function colorForMode<K extends ColorKey>(key: K, readabilityMode: boolea
   return key in READABLE_COLORS ? READABLE_COLORS[key as ReadableColorKey] : BASE_COLORS[key];
 }
 
-/**
- * Theme-aware color object. Module-level StyleSheet definitions read the base
- * palette when they are created; inline props read the active mode at render time.
- * Dynamic StyleSheet values are handled by useThemedStyles.
- */
 export const colors = new Proxy(BASE_COLORS, {
   get(target, property, receiver) {
     if (typeof property === 'string' && Object.prototype.hasOwnProperty.call(target, property)) {

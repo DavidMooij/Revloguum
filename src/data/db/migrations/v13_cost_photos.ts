@@ -30,7 +30,6 @@ export async function migrateV13(db: SQLite.SQLiteDatabase): Promise<void> {
       await db.runAsync('UPDATE vehicle_costs SET image_paths = ? WHERE id = ?;', [JSON.stringify(imagePaths), costId]);
     }
 
-    // Keep the encrypted pages as photos and discard the redundant cost-document metadata.
     await db.runAsync(
       `DELETE FROM documents
        WHERE owner_type = 'cost'

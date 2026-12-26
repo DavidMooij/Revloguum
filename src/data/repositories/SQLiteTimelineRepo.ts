@@ -20,7 +20,6 @@ function toTimelineType(value: string): TimelineItemType {
   return value === 'fuel' || value === 'service' || value === 'cost' ? value : 'km';
 }
 
-/** Date text for the timeline search in common local and ISO notations. */
 function searchDate(expression: string): string {
   return `strftime('%d.%m.%Y', ${expression} / 1000, 'unixepoch', 'localtime') || ' ' || strftime('%Y-%m-%d', ${expression} / 1000, 'unixepoch', 'localtime')`;
 }
@@ -44,10 +43,6 @@ function rowToItem(row: TimelineRow): TimelineItem {
   };
 }
 
-/**
- * Merged read model over fuel entries, service entries, booked vehicle costs
- * and manual km updates. No own table, no duplicated data.
- */
 export class SQLiteTimelineRepo {
   private db: SQLite.SQLiteDatabase;
 
@@ -55,7 +50,6 @@ export class SQLiteTimelineRepo {
     this.db = db;
   }
 
-  /** Number of merged timeline entries for a vehicle. */
   async countForVehicle(vehicleId: string): Promise<number> {
     const row = await this.db.getFirstAsync<{ cnt: number }>(
       `SELECT

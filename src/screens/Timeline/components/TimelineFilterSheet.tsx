@@ -53,8 +53,6 @@ export default function TimelineFilterSheet({ visible, initialFilters, onClose, 
   const { height: windowHeight } = useWindowDimensions();
   const [draft, setDraft] = useState<TimelineFilters>(initialFilters);
 
-  // The sheet is intentionally ephemeral: every opening starts from the
-  // currently applied filters and discards unapplied changes.
   useEffect(() => {
     if (visible) setDraft(initialFilters);
     // eslint-disable-next-line react-hooks/exhaustive-deps

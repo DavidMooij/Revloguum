@@ -41,7 +41,6 @@ const VARIANT_STYLE: Record<CelebrationState['variant'], { accent: string; accen
   }
 };
 
-/** small drifting particle used for the celebratory burst */
 function Particle({ delay, angle, variantColor }: { delay: number; angle: number; variantColor: string }) {
   const styles = useThemedStyles(baseStyles);
   const progress = useSharedValue(0);

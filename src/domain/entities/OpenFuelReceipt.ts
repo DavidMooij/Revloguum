@@ -1,4 +1,5 @@
 import type { FuelReceiptRetentionDays } from './FuelSettings';
+import { MS_PER_DAY } from '../constants';
 
 export const MAX_FUEL_RECEIPT_PHOTOS = 5;
 
@@ -19,5 +20,5 @@ export interface CreateOpenFuelReceiptInput {
 }
 
 export function fuelReceiptExpiresAt(receipt: Pick<OpenFuelReceipt, 'capturedAt'>, retentionDays: FuelReceiptRetentionDays): number | null {
-  return retentionDays === null ? null : receipt.capturedAt + retentionDays * 86400000;
+  return retentionDays === null ? null : receipt.capturedAt + retentionDays * MS_PER_DAY;
 }

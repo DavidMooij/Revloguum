@@ -63,9 +63,7 @@ export default function App() {
       } else if (receipts.length > 1) {
         navigationRef.navigate('OpenFuelReceipts', {});
       }
-    } catch {
-      // Deleted or invalid receipts are safe to ignore.
-    }
+    } catch {}
   }, []);
 
   const queueReceiptNavigation = useCallback(

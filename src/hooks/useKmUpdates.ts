@@ -31,7 +31,6 @@ export function useKmUpdates(vehicleId: string | null) {
     void load();
   }, [load]);
 
-  /** Stand used to warn about readings below the current odometer (ignores the entry being edited). */
   const getReferenceOdometer = useCallback(
     async (excludeKmUpdateId?: string): Promise<number> => {
       if (!vehicleId) return 0;

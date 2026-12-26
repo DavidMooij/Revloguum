@@ -15,7 +15,6 @@ let nativeModule: BackupServiceNativeModule | null = null;
 try {
   nativeModule = requireNativeModule<BackupServiceNativeModule>('BackupService');
 } catch {
-  // Expo Go or a build without the local module: the export still works, just without a service.
   nativeModule = null;
 }
 
@@ -45,24 +44,17 @@ export function subscribeBackupCancel(): CancelSubscription {
 export function startBackupNotification(title: string, body: string, cancelLabel: string): void {
   try {
     nativeModule?.start(title, body, cancelLabel);
-  } catch {
-    // The service is optional; never break the export because of it.
-  }
+  } catch {}
 }
 
 export function updateBackupNotification(title: string, body: string): void {
   try {
     nativeModule?.update(title, body);
-  } catch {
-    // Ignore notification errors while an export runs.
-  }
+  } catch {}
 }
 
-/** Pass an empty title to just remove the notification. */
 export function stopBackupNotification(title: string, body: string): void {
   try {
     nativeModule?.stop(title, body);
-  } catch {
-    // Ignore notification errors after the export.
-  }
+  } catch {}
 }

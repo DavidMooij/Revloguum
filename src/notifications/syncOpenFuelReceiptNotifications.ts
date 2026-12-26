@@ -56,7 +56,6 @@ async function syncOpenFuelReceiptNotificationsInternal(): Promise<void> {
       return;
     }
 
-    // Receipt reminders never request permission themselves.
     const permissions = await Notifications.getPermissionsAsync();
     if (!permissions.granted) {
       await repo.setNotificationIdForAll(null);
@@ -101,9 +100,7 @@ async function syncOpenFuelReceiptNotificationsInternal(): Promise<void> {
         notificationId: notificationByReceipt.get(receipt.id) ?? null
       }))
     );
-  } catch {
-    // Notifications are optional and must never block receipt creation or app startup.
-  }
+  } catch {}
 }
 
 let syncQueue: Promise<void> = Promise.resolve();

@@ -38,10 +38,6 @@ export async function clearBackupRunStatus(): Promise<void> {
   await FileSystem.deleteAsync(STATUS_URI, { idempotent: true }).catch(() => {});
 }
 
-/**
- * A "running" status left over from a previous process means the export was
- * killed (recents swipe, crash). Remove its partial file and flag it for the UI.
- */
 export async function detectInterruptedBackupRun(): Promise<BackupRunStatus | null> {
   const status = await readBackupRunStatus();
   if (!status || status.state !== 'running') return null;

@@ -11,9 +11,7 @@ import { useThemedStyles } from '@/theme/readability';
 
 interface Props {
   entry: FuelEntry | null;
-  /** Average consumption of this fill-up in L/100km, when enough data exists. */
   consumption: number | null;
-  /** Difference to the previous fill-up's consumption (positive = worse). */
   consumptionTrend: number | null;
   onPress: () => void;
   t: any;

@@ -38,9 +38,7 @@ interface Props {
   onSave: (data: KmUpdateFormData) => Promise<void>;
   vehicle: Vehicle;
   editEntry?: KmUpdate | null;
-  /** Opens the screen that lists all manual readings. */
   onManage?: () => void;
-  /** Current stand derived from all sources, ignoring the entry being edited. */
   getReferenceOdometer: (excludeKmUpdateId?: string) => Promise<number>;
 }
 
@@ -137,8 +135,6 @@ export default function KmUpdateModal({ visible, onClose, onSave, vehicle, editE
       return;
     }
 
-    // An entry below the current stand never lowers it (the stand is derived
-    // from all sources), but it may be a typo or an odometer swap.
     const referenceOdometer = await getReferenceOdometer(editEntry?.id);
     if (enteredOdometer < referenceOdometer) {
       setConfirmReferenceKm(referenceOdometer);

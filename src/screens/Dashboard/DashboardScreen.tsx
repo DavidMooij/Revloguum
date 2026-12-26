@@ -36,7 +36,8 @@ import { daysSince, formatDateShort } from '@/utils/date';
 import { useKmUpdates } from '@/hooks/useKmUpdates';
 import KmUpdateModal, { type KmUpdateFormData } from '../KmUpdates/KmUpdateModal';
 import { computeServiceDueStatus, isServiceOverdue } from '@/domain/services/serviceDue';
-import { computePaymentDueSummary, type PaymentDueOccurrence } from '@/domain/services/paymentDue';
+import { computePaymentDueSummary, DEFAULT_PAYMENT_HORIZON_DAYS, type PaymentDueOccurrence } from '@/domain/services/paymentDue';
+import { MS_PER_DAY } from '@/domain/constants';
 import * as Notifications from 'expo-notifications';
 import FuelActionButton from './components/FuelActionButton';
 import FuelReceiptCameraModal from '../Fuel/FuelReceiptCameraModal';
@@ -50,8 +51,8 @@ import { useThemedStyles } from '@/theme/readability';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
-/** Days without an odometer reading before km-based values get a stale hint. */
 const STALE_ODOMETER_DAYS = 30;
+const RECEIPT_EXPIRY_WARNING_DAYS = 3;
 
 export interface OverdueItem {
   serviceTypeId: string;
@@ -98,7 +99,6 @@ const EMPTY_DASHBOARD_DATA: DashboardData = {
   nextPayment: null
 };
 
-/** L/100km between two fill-ups, when the odometer moved forward. */
 function computeFuelConsumption(entry: FuelEntry | null, previous: FuelEntry | null): number | null {
   if (!entry || !previous || entry.liters <= 0) return null;
   const km = entry.odometerKm - previous.odometerKm;
@@ -106,7 +106,6 @@ function computeFuelConsumption(entry: FuelEntry | null, previous: FuelEntry | n
   return (entry.liters / km) * 100;
 }
 
-/** Sum of booked (history) costs inside the current calendar month. */
 function computeMonthCost(costs: VehicleCost[], now: Date = new Date()): number {
   const start = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
   const end = new Date(now.getFullYear(), now.getMonth() + 1, 1).getTime();
@@ -195,7 +194,7 @@ export default function DashboardScreen() {
       intervals: paymentIntervals,
       historyEntries: paymentHistory,
       nowTs: Date.now(),
-      horizonEndTs: Date.now() + 3650 * 86400000
+      horizonEndTs: Date.now() + DEFAULT_PAYMENT_HORIZON_DAYS * MS_PER_DAY
     });
 
     const nextPayment = paymentDue.upcoming[0] ?? null;
@@ -459,7 +458,6 @@ export default function DashboardScreen() {
     );
   }
 
-  /** Both remaining values (km and days), overdue values in the overdue format. */
   function formatServiceDue(item: {
     nextKm: number | null;
     nextDays: number | null;
@@ -519,7 +517,7 @@ export default function DashboardScreen() {
   const openFuelReceipts = receipts.filter((receipt) => receipt.vehicleId === activeVehicle.id);
   const hasReceiptExpiringSoon = openFuelReceipts.some((receipt) => {
     const expiresAt = fuelReceiptExpiresAt(receipt, fuelSettings.retentionDays);
-    return expiresAt !== null && expiresAt - Date.now() <= 3 * 86400000;
+    return expiresAt !== null && expiresAt - Date.now() <= RECEIPT_EXPIRY_WARNING_DAYS * MS_PER_DAY;
   });
 
   const overdueRows: DashboardStatusRow[] = [];

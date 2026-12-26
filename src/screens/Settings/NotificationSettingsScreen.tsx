@@ -11,7 +11,7 @@ import AlertModal from '@/screens/components/AlertModal';
 import TimePickerModal from '@/screens/components/TimePickerModal';
 import { useNotificationSettings } from '@/hooks/useNotificationSettings';
 import { useFuelSettings } from '@/hooks/useFuelSettings';
-import type { FuelSettings } from '@/domain/entities/FuelSettings';
+import { clampReminderHours, type FuelSettings } from '@/domain/entities/FuelSettings';
 import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
 import { typography } from '@/theme/typography';
@@ -208,7 +208,7 @@ export default function NotificationSettingsScreen() {
 
   const saveHoursDraft = () => {
     const parsed = Number.parseInt(hoursDraft, 10);
-    const reminderHours = Number.isFinite(parsed) ? Math.min(168, Math.max(1, parsed)) : fuelDraft.reminderHours;
+    const reminderHours = Number.isFinite(parsed) ? clampReminderHours(parsed) : fuelDraft.reminderHours;
     setFuelDraft((previous) => ({ ...previous, reminderHours }));
   };
 

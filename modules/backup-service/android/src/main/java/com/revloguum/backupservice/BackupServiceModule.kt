@@ -5,10 +5,6 @@ import androidx.core.content.ContextCompat
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
-/**
- * JS bridge for the backup foreground service. The service only owns the
- * notification and the process lifecycle; cryptography stays in JS.
- */
 class BackupServiceModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("BackupService")
@@ -45,7 +41,6 @@ class BackupServiceModule : Module() {
   }
 }
 
-/** Shared between the module (JS thread) and the running service (main thread). */
 object BackupServiceBridge {
   @Volatile
   var module: BackupServiceModule? = null

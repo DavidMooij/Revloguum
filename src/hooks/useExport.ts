@@ -1,16 +1,3 @@
-/**
- * Export / Import via AES-256-GCM + PBKDF2.
- *
- * Encryption scheme:
- *   salt = 32 random bytes
- *   key  = PBKDF2(password, salt, 650_000 iterations, 32 bytes, SHA-256)
- *   iv   = 12 random bytes
- *   data = AES-256-GCM(key, iv, JSON payload)
- *   file = JSON { version, salt, iv, data }
- *
- * PBKDF2-HMAC-SHA256: 650,000 iterations
- * Header validation accepts 600,000 to 5,000,000 iterations.
- */
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Image } from 'react-native';
@@ -28,6 +15,7 @@ import { fromByteArray, toByteArray } from 'react-native-quick-base64';
 import type { TFunction } from 'i18next';
 import { getDatabaseKey } from '@/security/keyManager';
 import {
+  BACKUP_BLOCK_BYTES,
   BACKUP_DEFAULT_ITERATIONS,
   BACKUP_HEADER_BYTES,
   BackupStreamError,
@@ -37,6 +25,7 @@ import {
   looksLikeBackupStream,
   type BackupStreamWriter
 } from '@/domain/services/backupStreamFormat';
+import { BYTES_PER_MB } from '@/domain/constants';
 import { clearBackupRunStatus, markBackupRunRunning, readBackupRunStatus } from '@/data/backupRunStatus';
 import { acquireBackupLock } from '@/data/backupLock';
 import {
@@ -59,6 +48,12 @@ import { cancelScheduledAutoBackup } from '@/data/autoBackupScheduler';
 import { cleanupDecryptedPreviews } from '@/security/cleanupPreviewCache';
 import { useAppStore } from '@/store/appStore';
 
+const LEGACY_ENVELOPE_VERSION = 2;
+const BACKUP_PAYLOAD_VERSION = 7;
+const BACKUP_RECORD_OVERHEAD_BYTES = 512;
+const SAVE_CHUNK_BYTES = BYTES_PER_MB;
+const MAX_LOCATION_LENGTH = 64;
+
 export type ExportResult = { success: true; fileUri: string } | { success: false; error: string; cancelled?: true };
 
 export interface ImportIssue {
@@ -68,7 +63,6 @@ export interface ImportIssue {
 }
 
 export interface ImportSummary {
-  /** Which backup format was recognized. */
   format?: 'legacy' | 'streaming';
   counts: {
     vehicles: number;
@@ -251,7 +245,7 @@ function findBackupImageFile(files: Map<string, BackupFolderFile>, id: string): 
 
 function cleanLocation(value: unknown, fallback: string): string {
   if (typeof value !== 'string' || !value.trim()) return fallback;
-  return value.replace(/\s+/g, ' ').trim().slice(0, 64);
+  return value.replace(/\s+/g, ' ').trim().slice(0, MAX_LOCATION_LENGTH);
 }
 
 function recordLocation(label: unknown, fallback: string, record: any): string {
@@ -757,8 +751,6 @@ async function restoreAllData(
         );
       }
 
-      // Derive every current odometer from its authoritative sources again, so
-      // restored data (including old backups without km updates) stays consistent.
       for (const v of payload.vehicles ?? []) {
         await recalculateVehicleOdometer(db, v.id);
       }
@@ -802,10 +794,6 @@ async function readCurrentSchemaVersion(): Promise<number> {
   return row?.version ?? 0;
 }
 
-/**
- * Import of the streaming format. Database rows are collected (small), images
- * are restored one at a time so no single large payload is held in memory.
- */
 async function importStreamingBackup(
   fileUri: string,
   password: string,
@@ -847,7 +835,6 @@ async function importStreamingBackup(
       return;
     }
 
-    // Image references belong to folder backups; the folder import resolves them.
     if (record.type !== 'image') return;
 
     const tempPath = `${FileSystem.cacheDirectory}revloguum-import-${tempIndex++}.jpg`;
@@ -889,7 +876,7 @@ async function importStreamingBackup(
   }
 
   const payload: BackupPayload = {
-    version: 7,
+    version: BACKUP_PAYLOAD_VERSION,
     exportedAt: Date.now(),
     vehicles: [],
     serviceEntries: [],
@@ -913,10 +900,6 @@ async function importStreamingBackup(
 export function useExport() {
   const { t } = useTranslation();
 
-  /**
-   * Export: streams meta/row/image records into the encrypted backup format.
-   * Images are re-encrypted with the backup password so the file stays portable.
-   */
   const exportDatabase = useCallback(
     async (
       password: string,
@@ -936,7 +919,7 @@ export function useExport() {
         try {
           try {
             const writer = await createBackupFileWriter(fileUri, password, {
-              blockBytes: 4 * 1024 * 1024,
+              blockBytes: BACKUP_BLOCK_BYTES,
               onProgress: options?.onProgress,
               shouldAbort: options?.shouldAbort
             });
@@ -946,7 +929,7 @@ export function useExport() {
               const previewUri = isEncrypted ? await decryptImage(image.path, deviceKeyHex) : image.path;
               try {
                 const data = await FileSystem.readAsStringAsync(previewUri, { encoding: FileSystem.EncodingType.Base64 });
-                if (data.length + 512 > BACKUP_RECORD_MAX_BYTES) {
+                if (data.length + BACKUP_RECORD_OVERHEAD_BYTES > BACKUP_RECORD_MAX_BYTES) {
                   throw new Error('Backup image record exceeds the maximum record size');
                 }
                 await writer.write(
@@ -980,7 +963,6 @@ export function useExport() {
     [t]
   );
 
-  /** Step 2b: copy the prepared backup into a user-picked folder via SAF (streamed). */
   const saveExportFileToFolder = useCallback(
     async (fileUri: string): Promise<{ success: boolean; error?: string }> => {
       let targetUri: string | null = null;
@@ -1001,10 +983,9 @@ export function useExport() {
         );
 
         const total = info.size ?? 0;
-        const chunkBytes = 1024 * 1024;
 
-        for (let position = 0; position < total; position += chunkBytes) {
-          const length = Math.min(chunkBytes, total - position);
+        for (let position = 0; position < total; position += SAVE_CHUNK_BYTES) {
+          const length = Math.min(SAVE_CHUNK_BYTES, total - position);
           const base64 = await FileSystem.readAsStringAsync(fileUri, {
             encoding: FileSystem.EncodingType.Base64,
             position,
@@ -1027,7 +1008,6 @@ export function useExport() {
     [t]
   );
 
-  /** Step 2: share the prepared file via expo-sharing (works correctly on Android). */
   const shareExportFile = useCallback(
     async (fileUri: string): Promise<{ success: boolean; error?: string }> => {
       try {
@@ -1052,10 +1032,6 @@ export function useExport() {
     [t]
   );
 
-  /**
-   * Import: pick .rvlg → PBKDF2+AES-256-GCM decrypt → INSERT OR REPLACE.
-   * DB stays open the whole time - no file system manipulation.
-   */
   const importDatabase = useCallback(
     async (password: string, options?: { onProgress?: (processedBytes: number) => void }): Promise<ImportResult> => {
       if (!password.trim()) {
@@ -1095,7 +1071,7 @@ export function useExport() {
           } catch {
             return { success: false, error: t('settings.unknownBackupFile') };
           }
-          if (envelope.version !== 2 || !envelope.iv || !envelope.data || !envelope.salt) {
+          if (envelope.version !== LEGACY_ENVELOPE_VERSION || !envelope.iv || !envelope.data || !envelope.salt) {
             return { success: false, error: t('settings.invalidBackupFile') };
           }
 
@@ -1126,10 +1102,6 @@ export function useExport() {
     [t]
   );
 
-  /**
-   * Import a database backup from an auto-backup folder and restore its
-   * referenced images from the sibling images directory.
-   */
   const importFromBackupFolder = useCallback(
     async (
       password: string,
@@ -1149,7 +1121,6 @@ export function useExport() {
         const decodedHeader = decodeBackupStreamHeader(bytes.slice(0, BACKUP_HEADER_BYTES));
         if (!decodedHeader.ok) return { success: false, error: t('settings.invalidBackupFile') };
 
-        // One PBKDF2 run for the database file and every image of the set.
         const key = await deriveBackupStreamKey(crypto.subtle, password, decodedHeader.header);
         const deviceKeyHex = await getDatabaseKey();
         const currentSchemaVersion = await readCurrentSchemaVersion();
@@ -1254,7 +1225,7 @@ export function useExport() {
         }
 
         const payload: BackupPayload = {
-          version: 7,
+          version: BACKUP_PAYLOAD_VERSION,
           exportedAt: Date.now(),
           vehicles: [],
           serviceEntries: [],
@@ -1286,7 +1257,6 @@ export function useExport() {
     [t]
   );
 
-  /** Wipe all user data without touching the DB file or encryption key. */
   const clearAllData = useCallback(async (): Promise<ClearAllDataResult> => {
     const release = acquireBackupLock();
     if (!release) return { success: false, error: t('backup.exportBusy') };

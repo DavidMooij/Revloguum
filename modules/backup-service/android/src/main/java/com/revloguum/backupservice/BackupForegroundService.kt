@@ -13,15 +13,6 @@ import android.os.IBinder
 import android.os.Looper
 import androidx.core.app.NotificationCompat
 
-/**
- * Foreground service for running backup exports.
- *
- * - dataSync type (required on Android 14+)
- * - startForeground() immediately on start
- * - watchdog stops the service when JS no longer reports progress
- * - cancel action asks JS to abort; if JS does not finish in time the service stops itself
- * - stops when the task is removed from recents (stopWithTask + onTaskRemoved)
- */
 class BackupForegroundService : Service() {
   companion object {
     const val ACTION_START = "com.revloguum.backupservice.START"
@@ -32,7 +23,6 @@ class BackupForegroundService : Service() {
     const val CHANNEL_ID = "revlog-backup"
     const val NOTIFICATION_ID = 4742
     const val WATCHDOG_TIMEOUT_MS = 60_000L
-    const val CANCEL_TIMEOUT_MS = 10_000L
 
     @Volatile
     var instance: BackupForegroundService? = null
@@ -41,7 +31,6 @@ class BackupForegroundService : Service() {
 
   private val handler = Handler(Looper.getMainLooper())
   private val watchdog = Runnable { removeNotificationAndStop() }
-  private val cancelWatchdog = Runnable { removeNotificationAndStop() }
   private var cancelLabel: String = ""
   private var cancelRequested: Boolean = false
 
@@ -71,8 +60,6 @@ class BackupForegroundService : Service() {
       }
 
       ACTION_CANCEL -> {
-        // JS gets the event and stops its cleanup at the next abort check. The
-        // progress notification is removed right away so cancel feels immediate.
         cancelRequested = true
         BackupServiceBridge.requestCancel()
         removeNotificationAndStop()
@@ -90,7 +77,6 @@ class BackupForegroundService : Service() {
     }
   }
 
-  /** Shows an optional final notification, then removes the foreground state. */
   fun finish(title: String, body: String) {
     handler.post {
       if (cancelRequested) {
@@ -99,7 +85,6 @@ class BackupForegroundService : Service() {
       }
 
       handler.removeCallbacks(watchdog)
-      handler.removeCallbacks(cancelWatchdog)
 
       if (title.isNotEmpty()) {
         val notification = buildNotification(title, body, "", ongoing = false)
@@ -114,14 +99,12 @@ class BackupForegroundService : Service() {
   }
 
   override fun onTaskRemoved(rootIntent: Intent?) {
-    // Swiped from recents: the export cannot continue without the app.
     removeNotificationAndStop()
     super.onTaskRemoved(rootIntent)
   }
 
   override fun onDestroy() {
     handler.removeCallbacks(watchdog)
-    handler.removeCallbacks(cancelWatchdog)
     if (instance === this) instance = null
     super.onDestroy()
   }
@@ -133,7 +116,6 @@ class BackupForegroundService : Service() {
 
   private fun removeNotificationAndStop() {
     handler.removeCallbacks(watchdog)
-    handler.removeCallbacks(cancelWatchdog)
     stopForeground(STOP_FOREGROUND_REMOVE)
     stopSelf()
   }

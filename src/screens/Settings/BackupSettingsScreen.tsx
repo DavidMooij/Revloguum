@@ -31,7 +31,8 @@ import {
 } from '@/native/backupService';
 import { useAutoBackupSettings } from '@/hooks/useAutoBackupSettings';
 import { backupKeyId, isAutoBackupTooOld } from '@/domain/services/autoBackup';
-import { BACKUP_DEFAULT_ITERATIONS } from '@/domain/services/backupStreamFormat';
+import { BACKUP_DEFAULT_ITERATIONS, BACKUP_SALT_BYTES } from '@/domain/services/backupStreamFormat';
+import { BYTES_PER_KB, BYTES_PER_MB } from '@/domain/constants';
 import { runAutoBackup, type AutoBackupErrorCode } from '@/data/autoBackupRunner';
 import { createSafBackupFolder, listDatabaseBackups } from '@/data/backupFolder';
 import { formatImportIssueLines, formatImportSummaryLines } from '@/utils/importIssues';
@@ -42,8 +43,8 @@ import { useThemedStyles } from '@/theme/readability';
 
 function formatBytes(bytes: number): string {
   if (bytes <= 0) return '0 B';
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes < BYTES_PER_MB) return `${(bytes / BYTES_PER_KB).toFixed(0)} KB`;
+  return `${(bytes / BYTES_PER_MB).toFixed(1)} MB`;
 }
 
 type PasswordTarget = 'export' | 'import' | 'autoBackup' | 'folderImport' | null;
@@ -69,7 +70,7 @@ function folderNameFromUri(uri: string): string {
 }
 
 function randomSaltHex(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  const bytes = crypto.getRandomValues(new Uint8Array(BACKUP_SALT_BYTES));
   return Array.from(bytes)
     .map((byte) => byte.toString(16).padStart(2, '0'))
     .join('');
@@ -130,9 +131,7 @@ export default function BackupSettingsScreen() {
     try {
       const current = await Notifications.getPermissionsAsync();
       if (!current.granted) await Notifications.requestPermissionsAsync();
-    } catch {
-      // The backup must still run when notifications are unavailable.
-    }
+    } catch {}
   };
 
   const handleExport = async (password: string) => {
@@ -183,7 +182,6 @@ export default function BackupSettingsScreen() {
   };
 
   const handleAutoBackupPassword = async (password: string) => {
-    // A new password always starts a new key set, so every image is rewritten on the next run.
     const saltHex = randomSaltHex();
     const keyId = backupKeyId(saltHex, BACKUP_DEFAULT_ITERATIONS);
     const saved = await setAutoPassword(password, saltHex, keyId);

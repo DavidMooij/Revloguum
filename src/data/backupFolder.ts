@@ -6,10 +6,6 @@ export interface BackupFolderFile {
   uri: string;
 }
 
-/**
- * Storage abstraction for a backup destination. The SAF implementation is used
- * today; a Drive implementation can follow without changing the runner.
- */
 export interface BackupFolder {
   list(): Promise<BackupFolderFile[]>;
   makeDirectory(name: string): Promise<string>;
@@ -27,11 +23,8 @@ function fileNameFromUri(uri: string): string {
   let decoded = raw;
   try {
     decoded = decodeURIComponent(raw);
-  } catch {
-    // Keep the raw segment when it is not valid percent-encoding.
-  }
+  } catch {}
 
-  // SAF URIs encode the whole document path, e.g. "primary:Revloguum/images".
   const parts = decoded.split(/[/:]/).filter(Boolean);
   return parts[parts.length - 1] ?? decoded;
 }
@@ -69,7 +62,6 @@ export function createSafBackupFolder(directoryUri: string): BackupFolder {
   };
 }
 
-/** Database backups in a folder, newest first. */
 export async function listDatabaseBackups(folder: BackupFolder): Promise<BackupFolderFile[]> {
   return (await folder.list())
     .filter((file) => DB_BACKUP_FILE_PATTERN.test(file.name))

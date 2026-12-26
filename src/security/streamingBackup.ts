@@ -5,14 +5,11 @@ import {
   BACKUP_DEFAULT_ITERATIONS,
   createBackupStreamWriter,
   decryptBackupStream,
-  encryptBackupStream,
-  type BackupProgress,
   type BackupSink,
   type BackupSource,
   type BackupStreamHeader,
   type BackupStreamWriter
 } from '@/domain/services/backupStreamFormat';
-import { decryptImage, encryptImage } from '@/security/imageEncryption';
 
 const BASE64 = FileSystem.EncodingType.Base64;
 
@@ -44,7 +41,6 @@ class FileBackupSink implements BackupSink {
   }
 
   async write(chunk: Uint8Array): Promise<void> {
-    // SAF documents are created empty and only support appending.
     const isSaf = this.uri.startsWith('content://');
     await FileSystem.writeAsStringAsync(this.uri, fromByteArray(chunk), {
       encoding: BASE64,
@@ -70,23 +66,8 @@ class BytesBackupSource implements BackupSource {
   }
 }
 
-export interface FileBackupOptions {
-  blockBytes?: number;
-  iterations?: number;
-  onProgress?: (progress: BackupProgress) => void;
-}
-
-export interface ImageBackupOptions extends FileBackupOptions {
-  /** Preloaded device key, so bulk image backup does not hit the Keystore per image. */
-  cachedKeyHex?: string;
-}
-
 export function createFileBackupSource(uri: string): BackupSource {
   return new FileBackupSource(uri);
-}
-
-export function createFileBackupSink(uri: string): BackupSink {
-  return new FileBackupSink(uri);
 }
 
 export interface BackupFileWriterOptions {
@@ -109,7 +90,6 @@ export async function createBackupFileWriter(
   });
 }
 
-/** Writer that reuses an already derived backup-set key instead of running PBKDF2 again. */
 export async function createKeyedBackupFileWriter(
   destUri: string,
   header: BackupStreamHeader,
@@ -129,7 +109,6 @@ export function createBytesBackupSource(bytes: Uint8Array): BackupSource {
   return new BytesBackupSource(bytes);
 }
 
-/** Decrypts an in-memory backup file (small files such as manifests). */
 export async function decryptBackupBytes(bytes: Uint8Array, key: CryptoKey): Promise<Uint8Array> {
   const chunks: Uint8Array[] = [];
   await decryptBackupStream(
@@ -152,63 +131,4 @@ export async function decryptBackupBytes(bytes: Uint8Array, key: CryptoKey): Pro
     offset += chunk.length;
   }
   return result;
-}
-
-/** Encrypt any local file into the portable streaming backup format. */
-export async function encryptFileToBackupFile(
-  sourceUri: string,
-  destUri: string,
-  password: string,
-  options: FileBackupOptions = {}
-): Promise<BackupStreamHeader> {
-  return encryptBackupStream(crypto.subtle, new FileBackupSource(sourceUri), new FileBackupSink(destUri), password, {
-    blockBytes: options.blockBytes ?? BACKUP_BLOCK_BYTES,
-    iterations: options.iterations ?? BACKUP_DEFAULT_ITERATIONS,
-    onProgress: options.onProgress
-  });
-}
-
-/** Decrypt a portable streaming backup file to a local file. */
-export async function decryptBackupFileToFile(
-  sourceUri: string,
-  destUri: string,
-  password: string,
-  options: FileBackupOptions = {}
-): Promise<BackupStreamHeader> {
-  return decryptBackupStream(crypto.subtle, new FileBackupSource(sourceUri), new FileBackupSink(destUri), password, {
-    onProgress: options.onProgress
-  });
-}
-
-/**
- * Re-encrypt an app image with the backup password so the backup stays
- * restorable on another device without the local database key.
- */
-export async function encryptImageForBackup(
-  imageUri: string,
-  destUri: string,
-  password: string,
-  options: ImageBackupOptions = {}
-): Promise<BackupStreamHeader> {
-  const plaintextUri = imageUri.endsWith('.enc') ? await decryptImage(imageUri, options.cachedKeyHex) : imageUri;
-  return encryptFileToBackupFile(plaintextUri, destUri, password, options);
-}
-
-/**
- * Decrypt a backed-up image and persist it again with this device's database key.
- * The temporary plaintext file is removed even when encryption fails.
- */
-export async function restoreBackupImageToAppStorage(
-  sourceUri: string,
-  password: string,
-  options: ImageBackupOptions = {}
-): Promise<string> {
-  const tempUri = `${FileSystem.cacheDirectory}revloguum_restore_${Date.now()}_${Math.random().toString(36).slice(2)}.img`;
-
-  try {
-    await decryptBackupFileToFile(sourceUri, tempUri, password, options);
-    return await encryptImage(tempUri, options.cachedKeyHex);
-  } finally {
-    await FileSystem.deleteAsync(tempUri, { idempotent: true }).catch(() => {});
-  }
 }

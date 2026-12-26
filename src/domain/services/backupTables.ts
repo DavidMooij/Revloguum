@@ -1,9 +1,3 @@
-/**
- * Table-to-payload mapping for backups. Every user table is either exported
- * with a known payload key or explicitly excluded. Anything else is reported,
- * so a newly added table cannot silently disappear from backups.
- */
-
 export const BACKUP_TABLE_PAYLOAD_KEYS: Record<string, string> = {
   vehicles: 'vehicles',
   service_types: 'serviceTypes',
@@ -16,15 +10,8 @@ export const BACKUP_TABLE_PAYLOAD_KEYS: Record<string, string> = {
   document_pages: 'documentPages'
 };
 
-/** Exported as rows but restored separately or intentionally not part of backups. */
-export const BACKUP_EXCLUDED_TABLES = [
-  'schema_version',
-  'open_fuel_receipts',
-  // Settings have never been part of backups; keeping that behavior explicit.
-  'notification_settings'
-];
+export const BACKUP_EXCLUDED_TABLES = ['schema_version', 'open_fuel_receipts', 'notification_settings'];
 
-/** Order used when restoring, so foreign keys resolve. */
 export const BACKUP_PAYLOAD_KEY_ORDER = [
   'vehicles',
   'serviceTypes',

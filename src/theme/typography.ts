@@ -197,7 +197,6 @@ function createTypography(readabilityMode: boolean) {
 const baseTypography = createTypography(false);
 const readableTypography = createTypography(true);
 
-/** Static defaults at module load; active Clear View style when read during render. */
 export const typography = new Proxy(baseTypography, {
   get(target, property, receiver) {
     if (

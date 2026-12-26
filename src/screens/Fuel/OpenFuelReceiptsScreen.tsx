@@ -12,6 +12,7 @@ import { useOpenFuelReceipts } from '@/hooks/useOpenFuelReceipts';
 import { useFuelSettings } from '@/hooks/useFuelSettings';
 import { useVehicles } from '@/hooks/useVehicles';
 import { fuelReceiptExpiresAt, type OpenFuelReceipt } from '@/domain/entities/OpenFuelReceipt';
+import { MS_PER_DAY } from '@/domain/constants';
 import { formatDateTime } from '@/utils/date';
 import { formatVehicleName } from '@/utils/format';
 import { colors } from '@/theme/colors';
@@ -74,7 +75,7 @@ export default function OpenFuelReceiptsScreen() {
   const expiryLabel = (receipt: OpenFuelReceipt) => {
     const expiresAt = fuelReceiptExpiresAt(receipt, settings.retentionDays);
     if (expiresAt === null) return t('fuelReceipts.noExpiry');
-    const days = Math.ceil((expiresAt - Date.now()) / 86400000);
+    const days = Math.ceil((expiresAt - Date.now()) / MS_PER_DAY);
     return days <= 0 ? t('fuelReceipts.expiresToday') : t('fuelReceipts.expiresInDays', { count: days });
   };
 

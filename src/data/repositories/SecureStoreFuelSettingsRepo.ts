@@ -1,5 +1,13 @@
 import * as SecureStore from 'expo-secure-store';
-import { defaultFuelSettings, type FuelReceiptRetentionDays, type FuelSettings } from '@/domain/entities/FuelSettings';
+import {
+  clampReminderHours,
+  defaultFuelSettings,
+  DEFAULT_REMINDER_HOURS,
+  DEFAULT_REMINDER_TIME,
+  DEFAULT_RETENTION_DAYS,
+  type FuelReceiptRetentionDays,
+  type FuelSettings
+} from '@/domain/entities/FuelSettings';
 
 const FUEL_SETTINGS_KEY = 'revloguum.fuelSettings';
 const RETENTION_VALUES: FuelReceiptRetentionDays[] = [1, 7, 30, 90, null];
@@ -13,13 +21,14 @@ export class SecureStoreFuelSettingsRepo {
       if (!raw) return defaults;
 
       const stored = JSON.parse(raw) as Partial<FuelSettings>;
-      const storedRetention = stored.retentionDays === undefined ? 90 : stored.retentionDays;
-      const retentionDays = RETENTION_VALUES.includes(storedRetention) ? storedRetention : 90;
-      const reminderHours = typeof stored.reminderHours === 'number' ? Math.min(168, Math.max(1, Math.round(stored.reminderHours))) : 3;
+      const storedRetention = stored.retentionDays === undefined ? DEFAULT_RETENTION_DAYS : stored.retentionDays;
+      const retentionDays = RETENTION_VALUES.includes(storedRetention) ? storedRetention : DEFAULT_RETENTION_DAYS;
+      const reminderHours =
+        typeof stored.reminderHours === 'number' ? clampReminderHours(stored.reminderHours) : DEFAULT_REMINDER_HOURS;
       const reminderTime =
         typeof stored.reminderTime === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(stored.reminderTime)
           ? stored.reminderTime
-          : defaults.reminderTime;
+          : DEFAULT_REMINDER_TIME;
 
       return {
         tapAction: stored.tapAction === 'modal' ? 'modal' : 'camera',

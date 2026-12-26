@@ -1,28 +1,18 @@
-/**
- * Portable streaming container for password-protected backups.
- *
- * File layout:
- *   header (see BACKUP_HEADER_BYTES)
- *   block frames: [flags: 1 byte][ciphertext length: uint32 BE][AES-256-GCM ciphertext + tag]
- *
- * Every block uses its own nonce (random prefix from the header + block counter).
- * The header bytes, the block index and the final-block marker are authenticated
- * as additional data, so truncation, reordering and header tampering are rejected.
- */
+import { BYTES_PER_MB } from '../constants';
 
+/** Streaming backup container: header plus authenticated AES-256-GCM block frames. */
 export const BACKUP_STREAM_MAGIC = 'RVLGSTREAM';
 export const BACKUP_STREAM_VERSION = 1;
 export const BACKUP_SALT_BYTES = 32;
 export const BACKUP_NONCE_PREFIX_BYTES = 8;
 export const BACKUP_TAG_BYTES = 16;
 export const BACKUP_FRAME_PREFIX_BYTES = 5;
-export const BACKUP_BLOCK_BYTES = 4 * 1024 * 1024;
-export const BACKUP_MAX_BLOCK_BYTES = 16 * 1024 * 1024;
-export const BACKUP_DEFAULT_ITERATIONS = 650000;
-export const BACKUP_MIN_ITERATIONS = 600000;
-export const BACKUP_MAX_ITERATIONS = 5000000;
+export const BACKUP_BLOCK_BYTES = 4 * BYTES_PER_MB;
+export const BACKUP_MAX_BLOCK_BYTES = 16 * BYTES_PER_MB;
+export const BACKUP_DEFAULT_ITERATIONS = 650_000;
+export const BACKUP_MIN_ITERATIONS = 600_000;
+export const BACKUP_MAX_ITERATIONS = 5_000_000;
 
-/** Header KDF identifiers. Only PBKDF2-HMAC-SHA256 exists today; Argon2id can follow without a format break. */
 export const BACKUP_KDF_PBKDF2_SHA256 = 1;
 
 const MAGIC_BYTES = new TextEncoder().encode(BACKUP_STREAM_MAGIC);
@@ -35,6 +25,7 @@ const NONCE_PREFIX_OFFSET = SALT_OFFSET + BACKUP_SALT_BYTES;
 export const BACKUP_HEADER_BYTES = NONCE_PREFIX_OFFSET + BACKUP_NONCE_PREFIX_BYTES;
 
 const FINAL_FLAG = 1;
+const MAX_BLOCK_INDEX = 0xffffffff;
 
 export interface BackupStreamHeader {
   version: number;
@@ -95,10 +86,6 @@ function readUint32(source: Uint8Array, offset: number): number {
   return ((source[offset] << 24) | (source[offset + 1] << 16) | (source[offset + 2] << 8) | source[offset + 3]) >>> 0;
 }
 
-/**
- * TS 6 types typed arrays by buffer kind and WebCrypto asks for `ArrayBufferView<ArrayBuffer>`.
- * Every Uint8Array is a valid BufferSource at runtime, so this narrows locally.
- */
 function asBufferSource(bytes: Uint8Array): BufferSource {
   return bytes as BufferSource;
 }
@@ -114,7 +101,6 @@ function concatBytes(parts: Uint8Array[]): Uint8Array {
   return result;
 }
 
-/** True when the first bytes belong to the streaming format instead of the legacy JSON envelope. */
 export function looksLikeBackupStream(head: Uint8Array): boolean {
   return head.length >= MAGIC_BYTES.length && MAGIC_BYTES.every((byte, index) => head[index] === byte);
 }
@@ -191,7 +177,7 @@ export function decodeBackupStreamHeader(bytes: Uint8Array): BackupHeaderDecodeR
 
 export function backupBlockNonce(noncePrefix: Uint8Array, index: number): Uint8Array {
   if (noncePrefix.length !== BACKUP_NONCE_PREFIX_BYTES) throw new BackupStreamError('header');
-  if (!Number.isInteger(index) || index < 0 || index > 0xffffffff) throw new BackupStreamError('block-limit');
+  if (!Number.isInteger(index) || index < 0 || index > MAX_BLOCK_INDEX) throw new BackupStreamError('block-limit');
 
   const nonce = new Uint8Array(12);
   nonce.set(noncePrefix, 0);
@@ -292,7 +278,6 @@ function defaultRandomBytes(length: number): Uint8Array {
   return bytes;
 }
 
-/** Gives the UI and progress indicators a chance to render between blocks. */
 export function yieldToEventLoop(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
@@ -315,18 +300,11 @@ export interface CreateBackupStreamWriterOptions {
   iterations?: number;
   randomBytes?: (length: number) => Uint8Array;
   onProgress?: (processedBytes: number) => void;
-  /** Checked after every block so a running export can be cancelled. */
   shouldAbort?: () => boolean;
-  /** Pre-derived key for a backup set; avoids a PBKDF2 run per file. */
   key?: CryptoKey;
-  /** Pre-configured header (same salt as the rest of the backup set). */
   header?: BackupStreamHeader;
 }
 
-/**
- * Incremental writer for the streaming format. Callers can produce data on the
- * fly (for example table rows) instead of materializing the whole file first.
- */
 export async function createBackupStreamWriter(
   subtle: SubtleCrypto,
   sink: BackupSink,
@@ -428,7 +406,6 @@ async function readAtMost(source: BackupSource, position: number, length: number
 
 export interface DecryptBackupStreamOptions {
   onProgress?: (progress: BackupProgress) => void;
-  /** Pre-derived key for a backup set; avoids a PBKDF2 run per file. */
   key?: CryptoKey;
 }
 

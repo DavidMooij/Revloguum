@@ -43,6 +43,7 @@ import { SQLiteVehicleCostRepo } from '../../data/repositories/SQLiteVehicleCost
 import { pickBestUnpaidDueForPayment } from '../../domain/services/paymentDue';
 import { deleteEncryptedImage, encryptImagePaths } from '../../security/imageEncryption';
 import { dateRangeFromPreset, formatDate, type DateRangePreset } from '../../utils/date';
+import { MS_PER_DAY } from '../../domain/constants';
 import { formatCost, formatOdometer, formatVehicleName } from '../../utils/format';
 import { haptic } from '../../utils/haptics';
 import ScreenHeader from '../components/ScreenHeader';
@@ -57,8 +58,6 @@ import { useThemedStyles } from '@/theme/readability';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Timeline'>;
 type RowTarget = Pick<TimelineRowData, 'id' | 'type' | 'kmText' | 'subtitle' | 'amountText' | 'groupId'>;
-
-const DAY_MS = 86400000;
 
 function isSameCalendarDay(a: number, b: number): boolean {
   const da = new Date(a);
@@ -215,7 +214,7 @@ export default function TimelineScreen({ route, navigation }: Props) {
       let gapLabel: string | null = null;
       if (!labelsHidden && previous && previous.odometerKm !== null && item.odometerKm !== null) {
         const km = previous.odometerKm - item.odometerKm;
-        const days = Math.max(0, Math.floor((previous.dateTs - item.dateTs) / DAY_MS));
+        const days = Math.max(0, Math.floor((previous.dateTs - item.dateTs) / MS_PER_DAY));
         const parts: string[] = [];
         if (km > 0) parts.push(`+${km.toLocaleString()} km`);
         if (days > 0) parts.push(t('timeline.gapDays', { count: days }));
@@ -257,7 +256,6 @@ export default function TimelineScreen({ route, navigation }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items, labelsHidden, i18n.language, t, paymentTypes]);
 
-  // --- search bar show/hide on scroll -------------------------------------
   const [barHeight, setBarHeight] = useState(80);
   const [searchFocused, setSearchFocused] = useState(false);
   const searchFocusedRef = useRef(false);
@@ -296,7 +294,6 @@ export default function TimelineScreen({ route, navigation }: Props) {
 
   const barTranslateY = barAnim.interpolate({ inputRange: [0, 1], outputRange: [-barHeight, 0] });
 
-  // --- navigation / actions ----------------------------------------------
   const openEntry = useCallback(
     async (target: Pick<TimelineRowData, 'id' | 'type'>) => {
       Keyboard.dismiss();

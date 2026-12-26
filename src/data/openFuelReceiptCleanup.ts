@@ -3,6 +3,7 @@ import { getDatabase } from '@/data/db/database';
 import { SecureStoreFuelSettingsRepo } from '@/data/repositories/SecureStoreFuelSettingsRepo';
 import { SQLiteOpenFuelReceiptRepo } from '@/data/repositories/SQLiteOpenFuelReceiptRepo';
 import { MAX_FUEL_RECEIPT_PHOTOS } from '@/domain/entities/OpenFuelReceipt';
+import { MS_PER_DAY } from '../domain/constants';
 import { deleteEncryptedImage } from '@/security/imageEncryption';
 import { syncOpenFuelReceiptNotifications } from '@/notifications/syncOpenFuelReceiptNotifications';
 
@@ -46,7 +47,7 @@ export async function cleanupExpiredOpenFuelReceipts(nowTs = Date.now()): Promis
   const db = await getDatabase();
   const repo = new SQLiteOpenFuelReceiptRepo(db);
   const receipts = await repo.getAll();
-  const cutoff = nowTs - settings.retentionDays * 86400000;
+  const cutoff = nowTs - settings.retentionDays * MS_PER_DAY;
   const expired = receipts.filter((receipt) => receipt.capturedAt <= cutoff);
   if (expired.length === 0) return;
 
@@ -60,7 +61,7 @@ export async function cleanupExpiredOpenFuelReceipts(nowTs = Date.now()): Promis
 export async function cleanupOpenFuelReceiptFilesAtStartup(nowTs = Date.now()): Promise<void> {
   const db = await getDatabase();
   const settings = await new SecureStoreFuelSettingsRepo().get();
-  const cutoff = settings.retentionDays === null ? null : nowTs - settings.retentionDays * 86400000;
+  const cutoff = settings.retentionDays === null ? null : nowTs - settings.retentionDays * MS_PER_DAY;
 
   const [vehicleImages, serviceImages, costImages, documentImages, receiptRows] = await Promise.all([
     db.getAllAsync<{ path: string | null }>('SELECT photo_path AS path FROM vehicles WHERE photo_path IS NOT NULL;'),
@@ -124,7 +125,5 @@ export async function cleanupOpenFuelReceiptFilesAtStartup(nowTs = Date.now()): 
       .map((name) => `${IMAGE_DIRECTORY}${name}`)
       .filter((path) => !referencedPaths.has(path));
     await deleteFilesBestEffort(orphans);
-  } catch {
-    // A failed orphan sweep must not prevent the app from opening.
-  }
+  } catch {}
 }

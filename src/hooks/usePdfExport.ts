@@ -36,6 +36,9 @@ export interface PdfExportOptions {
 
 export type PdfExportResult = { success: true; fileUri: string } | { success: false; error: string };
 
+const PDF_IMAGE_MAX_EDGE_PX = 1800;
+const PDF_IMAGE_JPEG_QUALITY = 0.75;
+
 function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
@@ -52,7 +55,7 @@ async function imageToDataUri(path: string): Promise<string | null> {
   try {
     uri = isEncrypted ? await decryptImage(path) : path;
     const { width, height } = await getImageDimensions(uri);
-    const scale = Math.min(1, 1800 / Math.max(width, height));
+    const scale = Math.min(1, PDF_IMAGE_MAX_EDGE_PX / Math.max(width, height));
     const context = ImageManipulator.ImageManipulator.manipulate(uri);
 
     try {
@@ -64,7 +67,7 @@ async function imageToDataUri(path: string): Promise<string | null> {
       try {
         const result = await image.saveAsync({
           format: ImageManipulator.SaveFormat.JPEG,
-          compress: 0.75,
+          compress: PDF_IMAGE_JPEG_QUALITY,
           base64: true
         });
         try {

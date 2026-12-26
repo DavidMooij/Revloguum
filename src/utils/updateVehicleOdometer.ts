@@ -9,15 +9,9 @@ interface OdometerSourceRow {
 }
 
 export interface OdometerSourceOptions {
-  /** Ignore one manual km update, e.g. when validating an edit of that entry. */
   excludeKmUpdateId?: string;
 }
 
-/**
- * Reads every authoritative odometer source of a vehicle in one query.
- * The current stand itself is derived from these values by
- * `computeCurrentOdometer` - the single derivation used app-wide.
- */
 export async function readOdometerSources(
   db: SQLite.SQLiteDatabase,
   vehicleId: string,
@@ -41,11 +35,6 @@ export async function readOdometerSources(
   };
 }
 
-/**
- * Date of the most recent odometer-bearing entry of a vehicle.
- * Used to hint that km-based values may be stale. Returns null when the
- * vehicle has no fuel, service or km update entries yet.
- */
 export async function readLatestOdometerUpdateTs(db: SQLite.SQLiteDatabase, vehicleId: string): Promise<number | null> {
   const row = await db.getFirstAsync<{ ts: number | null }>(
     `SELECT MAX(ts) AS ts FROM (
@@ -60,15 +49,10 @@ export async function readLatestOdometerUpdateTs(db: SQLite.SQLiteDatabase, vehi
   return row?.ts ?? null;
 }
 
-/** Current stand derived from all sources, optionally ignoring one km update. */
 export async function readCurrentOdometer(db: SQLite.SQLiteDatabase, vehicleId: string, options?: OdometerSourceOptions): Promise<number> {
   return computeCurrentOdometer(await readOdometerSources(db, vehicleId, options));
 }
 
-/**
- * Recalculates `vehicles.current_odometer` from all authoritative sources.
- * Returns the recalculated stand.
- */
 export async function recalculateVehicleOdometer(db: SQLite.SQLiteDatabase, vehicleId: string): Promise<number> {
   const currentOdometer = await readCurrentOdometer(db, vehicleId);
   await db.runAsync(

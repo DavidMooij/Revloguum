@@ -27,7 +27,8 @@ const IMPORT_COUNT_KEYS = [
   'images'
 ] as const;
 
-/** Readable list of what an import actually restored, including the detected format. */
+export const MAX_IMPORT_ISSUE_LINES = 10;
+
 export function formatImportSummaryLines(t: TFunction, counts: Record<string, number>, format?: 'legacy' | 'streaming'): string[] {
   const lines: string[] = [];
   if (format) {
@@ -42,8 +43,7 @@ export function formatImportSummaryLines(t: TFunction, counts: Record<string, nu
   return lines;
 }
 
-/** Human-readable lines for skipped tables and images after an import. */
-export function formatImportIssueLines(t: TFunction, issues: ImportIssueLike[], limit = 10): string[] {
+export function formatImportIssueLines(t: TFunction, issues: ImportIssueLike[], limit = MAX_IMPORT_ISSUE_LINES): string[] {
   const lines = issues.slice(0, limit).map((issue) => `- ${t(importIssueTranslationKey(issue), { location: issue.location })}`);
   if (issues.length > limit) lines.push(`- ${t('settings.importMoreWarnings', { count: issues.length - limit })}`);
   return lines;

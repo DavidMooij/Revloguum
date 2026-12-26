@@ -92,7 +92,6 @@ export default function FuelReceiptCameraModal({ visible, vehicles, initialVehic
     setReviewing(false);
     setDiscardVisible(false);
     void capturePhoto();
-    // The native camera should open once per presentation, not on state updates.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
 

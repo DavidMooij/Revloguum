@@ -1,5 +1,6 @@
 import type { FuelSettings } from '@/domain/entities/FuelSettings';
 import type { OpenFuelReceipt } from '@/domain/entities/OpenFuelReceipt';
+import { MS_PER_HOUR, MS_PER_SECOND } from '../constants';
 
 export interface FuelReceiptReminderEvent {
   triggerTs: number;
@@ -10,7 +11,7 @@ export function reminderTimesForReceipt(receipt: Pick<OpenFuelReceipt, 'captured
   let primary: Date;
 
   if (settings.reminderMode === 'afterCapture') {
-    primary = new Date(receipt.capturedAt + settings.reminderHours * 3600000);
+    primary = new Date(receipt.capturedAt + settings.reminderHours * MS_PER_HOUR);
   } else {
     const [hours, minutes] = settings.reminderTime.split(':').map(Number);
     primary = new Date(receipt.capturedAt);
@@ -23,7 +24,6 @@ export function reminderTimesForReceipt(receipt: Pick<OpenFuelReceipt, 'captured
   return [primary.getTime(), followUp.getTime()];
 }
 
-/** One notification per distinct trigger time, covering the receipts due at that time. */
 export function upcomingReceiptReminderEvents(
   receipts: OpenFuelReceipt[],
   settings: FuelSettings,
@@ -36,7 +36,7 @@ export function upcomingReceiptReminderEvents(
     const times = reminderTimesForReceipt(receipt, settings);
 
     for (const triggerTs of new Set(times)) {
-      if (triggerTs <= nowTs + 1000) continue;
+      if (triggerTs <= nowTs + MS_PER_SECOND) continue;
       const receiptIds = eventsByTime.get(triggerTs) ?? [];
       receiptIds.push(receipt.id);
       eventsByTime.set(triggerTs, receiptIds);

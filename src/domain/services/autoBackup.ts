@@ -1,16 +1,22 @@
 import type { AutoBackupInterval, AutoBackupSettings } from '../entities/AutoBackupSettings';
+import { MS_PER_DAY } from '../constants';
+
+const DAYS_PER_WEEK = 7;
+const DAYS_UNTIL_OLD_WARNING = 2;
 
 export const AUTO_BACKUP_INTERVAL_MS: Record<AutoBackupInterval, number> = {
-  daily: 86400000,
-  weekly: 7 * 86400000
+  daily: MS_PER_DAY,
+  weekly: DAYS_PER_WEEK * MS_PER_DAY
 };
 
 export const DB_BACKUP_FILE_PATTERN = /^revloguum-db-\d{8}-\d{6}\.rvlg$/;
-
-/** Daily DB files of the last 30 days are kept, but at least the newest 3 backups. */
 export const AUTO_BACKUP_RETENTION_DAYS = 30;
 export const AUTO_BACKUP_MIN_BACKUPS = 3;
+export const AUTO_BACKUP_MAX_FAILURES = 2;
+export const AUTO_BACKUP_RETRY_AFTER_FAILURES = 1;
 export const IMAGE_FILE_SUFFIX = '.rvlgimg';
+export const MANIFEST_FILE_PREFIX = 'manifest-';
+export const MANIFEST_FILE_SUFFIX = '.rvlgm';
 
 export interface BackupImageEntry {
   id: string;
@@ -44,16 +50,14 @@ export function isAutoBackupDue(settings: AutoBackupSettings, nowTs = Date.now()
   return nowTs - settings.lastSuccessAt >= backupIntervalMs(settings.interval);
 }
 
-/** Warn when the last backup is older than two intervals. */
 export function isAutoBackupTooOld(settings: AutoBackupSettings, nowTs = Date.now()): boolean {
   if (!settings.enabled || !settings.folderUri) return false;
   if (settings.lastSuccessAt === null) return false;
-  return nowTs - settings.lastSuccessAt > 2 * backupIntervalMs(settings.interval);
+  return nowTs - settings.lastSuccessAt > DAYS_UNTIL_OLD_WARNING * backupIntervalMs(settings.interval);
 }
 
-/** Exactly one retry after a failure, then wait for the next due period. */
 export function shouldRetryAutoBackup(settings: AutoBackupSettings): boolean {
-  return settings.enabled && settings.folderUri !== null && settings.failureCount === 1;
+  return settings.enabled && settings.folderUri !== null && settings.failureCount === AUTO_BACKUP_RETRY_AFTER_FAILURES;
 }
 
 export function shouldRunAutoBackup(settings: AutoBackupSettings, nowTs = Date.now()): boolean {
@@ -71,17 +75,12 @@ function dayStamp(ts: number): string {
   return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}`;
 }
 
-/**
- * Time-based rotation, applied only after a successful verified backup:
- * keeps one file per day for the last 30 days, but never fewer than the
- * newest 3 backup days. Everything else is returned for deletion.
- */
 export function dbBackupsToDelete(fileNames: string[], nowTs = Date.now()): string[] {
   const backups = fileNames
     .filter((name) => DB_BACKUP_FILE_PATTERN.test(name))
     .sort()
     .reverse();
-  const cutoffDay = dayStamp(nowTs - AUTO_BACKUP_RETENTION_DAYS * 86400000);
+  const cutoffDay = dayStamp(nowTs - AUTO_BACKUP_RETENTION_DAYS * MS_PER_DAY);
   const seenDays = new Set<string>();
   const daily: { name: string; day: string }[] = [];
 
@@ -98,14 +97,16 @@ export function dbBackupsToDelete(fileNames: string[], nowTs = Date.now()): stri
   return backups.filter((name) => !kept.has(name));
 }
 
-/** FNV-1a 64 bit, good enough as a stable, dependency-free image ID. */
+const FNV1A_OFFSET_BASIS = 0xcbf29ce484222325n;
+const FNV1A_PRIME = 0x100000001b3n;
+const FNV1A_64_MASK = 0xffffffffffffffffn;
+
 export function fnv1a64Hex(input: string): string {
-  let hash = 0xcbf29ce484222325n;
-  const prime = 0x100000001b3n;
+  let hash = FNV1A_OFFSET_BASIS;
 
   for (let i = 0; i < input.length; i++) {
     hash ^= BigInt(input.charCodeAt(i));
-    hash = (hash * prime) & 0xffffffffffffffffn;
+    hash = (hash * FNV1A_PRIME) & FNV1A_64_MASK;
   }
 
   return hash.toString(16).padStart(16, '0');
@@ -123,16 +124,11 @@ export function imageFileName(id: string, keyId?: string): string {
   return `${keyId ? `${keyId}_` : ''}${id}${IMAGE_FILE_SUFFIX}`;
 }
 
-/** Key generation encoded in a new image file name, or null for legacy unprefixed files. */
 export function imageFileKeyId(fileName: string): string | null {
   const match = /^([0-9a-f]{16})_[0-9a-f]{16}\.rvlgimg$/.exec(fileName);
   return match ? match[1] : null;
 }
 
-/**
- * Missing images are written, entries with another key ID are rewritten
- * (password change), and images no longer referenced are deleted.
- */
 export function diffBackupImages(
   manifestEntries: BackupImageEntry[],
   currentImages: CurrentImage[],

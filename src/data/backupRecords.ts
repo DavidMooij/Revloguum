@@ -13,8 +13,9 @@ export interface BackupImageReference {
   path: string;
 }
 
-/** Decides how an image is stored: inline data or a reference into the backup folder. */
 export type BackupImageHandler = (image: BackupImageReference) => Promise<void>;
+
+const MAX_LOCATION_LENGTH = 64;
 
 function quoteIdentifier(name: string): string {
   return `"${name.replace(/"/g, '""')}"`;
@@ -34,7 +35,7 @@ function parseImagePaths(value: unknown): string[] {
 
 function cleanLocation(value: unknown, fallback: string): string {
   if (typeof value !== 'string' || !value.trim()) return fallback;
-  return value.replace(/\s+/g, ' ').trim().slice(0, 64);
+  return value.replace(/\s+/g, ' ').trim().slice(0, MAX_LOCATION_LENGTH);
 }
 
 function recordLocation(label: unknown, fallback: string, record: any): string {
@@ -43,11 +44,6 @@ function recordLocation(label: unknown, fallback: string, record: any): string {
   return typeof dateTs === 'number' && Number.isFinite(dateTs) ? `${base} · ${formatDate(dateTs)}` : base;
 }
 
-/**
- * Streams every user table as row records and hands image references to the
- * caller. Used by the single-file export (inline images) and auto-backup
- * (images stored as separate files in the backup folder).
- */
 export async function writeDatabaseRecords(
   db: SQLite.SQLiteDatabase,
   writer: BackupStreamWriter,

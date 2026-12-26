@@ -10,11 +10,6 @@ import { deleteEncryptedImage } from '../security/imageEncryption';
 import { recalculateVehicleOdometer } from '../utils/updateVehicleOdometer';
 import { syncNotifications } from '@/notifications/syncNotifications';
 
-/**
- * Deletes a timeline entry in its owning repository, including the same
- * side effects (odometer recalculation, image cleanup, notifications) as the
- * dedicated screens.
- */
 export function useTimelineActions() {
   const deleteItem = useCallback(async (item: Pick<TimelineItem, 'type' | 'id'>) => {
     const db = await getDatabase();

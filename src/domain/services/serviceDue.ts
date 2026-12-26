@@ -1,7 +1,6 @@
 import type { ServiceEntry } from '@/domain/entities/ServiceEntry';
 import type { ServiceInterval, Vehicle } from '@/domain/entities/Vehicle';
-
-const DAY_MS = 86400000;
+import { MS_PER_DAY } from '../constants';
 
 export interface ServiceDueStatus {
   interval: ServiceInterval;
@@ -29,7 +28,7 @@ export function computeServiceDueStatus(input: {
 
   const baselineDateTs = lastEntry?.dateTs ?? vehicle.createdAt;
   const baselineOdo = lastEntry?.odometerKm ?? 0;
-  const daysSince = (nowTs - baselineDateTs) / DAY_MS;
+  const daysSince = (nowTs - baselineDateTs) / MS_PER_DAY;
   const kmSinceRaw = vehicle.currentOdometer - baselineOdo;
   const kmSince = Math.max(0, kmSinceRaw);
 
@@ -41,10 +40,9 @@ export function computeServiceDueStatus(input: {
 
   if (interval.intervalDays != null) {
     const intervalDays = interval.intervalDays;
-    dueDateTs = baselineDateTs + intervalDays * DAY_MS;
+    dueDateTs = baselineDateTs + intervalDays * MS_PER_DAY;
     nextDays = Math.max(Math.ceil(intervalDays - daysSince), 0);
 
-    // Overdue starts only after the due threshold has been exceeded.
     if (daysSince > intervalDays) {
       daysOverdue = Math.floor(daysSince - intervalDays);
     }
@@ -54,7 +52,6 @@ export function computeServiceDueStatus(input: {
     const intervalKm = interval.intervalKm;
     nextKm = Math.max(intervalKm - kmSince, 0);
 
-    // Overdue starts only after the due threshold has been exceeded.
     if (kmSince > intervalKm) {
       kmOverdue = Math.floor(kmSince - intervalKm);
     }

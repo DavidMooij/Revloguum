@@ -101,7 +101,6 @@ export function getThemedStyles<T extends Record<string, any>>(styles: T, readab
   return transformed;
 }
 
-/** Returns a Clear-View-adjusted copy of a module-level StyleSheet object. */
 export function useThemedStyles<T extends Record<string, any>>(styles: T): T {
   const readabilityMode = useAppStore((state) => state.readabilityMode);
   return getThemedStyles(styles, readabilityMode);

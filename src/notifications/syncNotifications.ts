@@ -11,11 +11,14 @@ import { computeServiceDueStatus, isOverdueByKm, isServiceOverdue, isUpcomingByK
 import { computePaymentDueOccurrences } from '@/domain/services/paymentDue';
 import { syncOpenFuelReceiptNotifications } from '@/notifications/syncOpenFuelReceiptNotifications';
 import { scheduleAutoBackupAfterChange } from '@/data/autoBackupScheduler';
+import { MS_PER_DAY } from '../domain/constants';
 
 const CHANNEL_ID = 'revlog-reminders';
 const NS = 'revlog-local-reminder';
 const MAX_HORIZON_DAYS = 120;
 const FIRE_HOUR_LOCAL = 9;
+const SOON_THRESHOLD_MS = 10_000;
+const SOON_OFFSET_MS = 15_000;
 
 let initialized = false;
 
@@ -39,17 +42,17 @@ function atLocalHour(ts: number, hour: number): number {
 }
 
 function addDays(ts: number, days: number): number {
-  return ts + days * 86400000;
+  return ts + days * MS_PER_DAY;
 }
 
 function normalizeSoon(ts: number, now: number): number {
-  if (ts > now + 10_000) return ts;
-  return now + 15_000;
+  if (ts > now + SOON_THRESHOLD_MS) return ts;
+  return now + SOON_OFFSET_MS;
 }
 
 function nextLocalFireTs(now: number): number {
   const todayFire = atLocalHour(now, FIRE_HOUR_LOCAL);
-  if (todayFire > now + 10_000) return todayFire;
+  if (todayFire > now + SOON_THRESHOLD_MS) return todayFire;
   return addDays(todayFire, 1);
 }
 
@@ -143,9 +146,7 @@ async function buildPlannedNotifications(): Promise<PlannedNotification[]> {
 
         if (status.dueDateTs && !isServiceOverdue(status)) {
           const dueTs = status.dueDateTs;
-          if (dueTs <= now) {
-            // Due-date reminders are only before due date.
-          } else {
+          if (dueTs > now) {
             const firstReminderTs = atLocalHour(addDays(dueTs, -leadDays), FIRE_HOUR_LOCAL);
 
             for (
@@ -280,7 +281,6 @@ async function initLocalNotifications(): Promise<void> {
 }
 
 export async function syncNotifications(): Promise<void> {
-  // Every data change that resyncs notifications also arms the debounced auto-backup check.
   scheduleAutoBackupAfterChange();
   await syncOpenFuelReceiptNotifications();
   try {
@@ -353,6 +353,5 @@ export async function syncNotifications(): Promise<void> {
       });
     }
   } catch {
-    // Intentionally no-op: notifications must never break the app flow.
   }
 }

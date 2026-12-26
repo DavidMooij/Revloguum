@@ -1,12 +1,8 @@
-/**
- * Line-delimited JSON records inside the encrypted backup stream.
- * One record per line keeps memory bounded: rows and images are produced and
- * consumed one at a time instead of building a single large JSON payload.
- */
+import { BYTES_PER_MB } from '../constants';
 
 export const BACKUP_RECORD_APP = 'Revloguum';
 export const BACKUP_RECORD_FORMAT_VERSION = 1;
-export const BACKUP_RECORD_MAX_BYTES = 32 * 1024 * 1024;
+export const BACKUP_RECORD_MAX_BYTES = 32 * BYTES_PER_MB;
 
 export type BackupImageSource = 'vehicle' | 'service' | 'cost' | 'document';
 
@@ -19,7 +15,6 @@ export type BackupRecord =
 
 const encoder = new TextEncoder();
 
-/** A backup from a newer app version must be rejected before writing anything. */
 export function isNewerBackupSchema(backupSchemaVersion: number | undefined, currentSchemaVersion: number): boolean {
   return typeof backupSchemaVersion === 'number' && Number.isFinite(backupSchemaVersion) && backupSchemaVersion > currentSchemaVersion;
 }
