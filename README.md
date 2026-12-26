@@ -21,7 +21,7 @@ No form at the pump. Your photos wait in a receipt inbox. A reminder and a dashb
 ## Everything else gives you the overview you were missing
 
 - **One place for everything.** Fuel, service, costs, recurring payments, documents, tires.
-- **Your data stays yours.** Encrypted local database, encrypted export, no account, no cloud.
+- **Your data stays yours.** Encrypted local database, encrypted export, no account, no cloud account or backend.
 - **What it really costs.** Cost per km, including depreciation.
 - **A timeline of your vehicle.**
 - **Reminders** for service and payments, by km and by time.
