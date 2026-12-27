@@ -107,6 +107,7 @@ The roadmap reflects current priorities and may change as implementation and tes
 - **OCR at the pump:** Explore on-device recognition that reads the odometer from a photo first and later the pump display (litres, price) to prefill the fuel form. Recognized values stay editable and are confirmed by the user.
 - **Detailed tyre analysis:** Explore a dedicated tyre model with tyre sets, position, season, tread depth, age and cost instead of deriving everything from "tyre change" service entries.
 - **Private trip journal:** Explore a private, local-only journal for rides and moments with photos, notes and optional locations.
+- **Custom dashboard charts:** Explore letting users add, configure, reorder and save their own charts (metric, chart type and period).
 - **Units and currencies:** Explore kilometres/miles and currency preferences without silently relabelling stored values; define whether values are converted or only displayed differently.
 - **Performance improvements (optional):** Consider faster image loading and reducing delays when opening the app or individual records.
 
