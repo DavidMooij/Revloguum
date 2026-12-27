@@ -691,7 +691,7 @@ After deletion the vehicle odometer is recalculated from the purchase baseline a
 
 1. The user opens "Export PDF".
 2. They select the vehicle for the report.
-3. They decide separately whether to include service history, fuel history, manual odometer readings, payment history and documents.
+3. They decide separately whether to include service history, fuel history, payment history and documents.
 4. Under details they may include or exclude entry photos and scans, the vehicle photo on the cover, cost amounts, vehicle values and notes.
 5. The vehicle-values option is intended to be enabled only while cost amounts are enabled.
 6. They start generation.
@@ -703,6 +703,8 @@ When payment history and cost amounts are included and the vehicle-values option
 Grouped service entries are intended to appear under a shared heading and date/odometer. The group total is shown at the right when costs are enabled; individual services retain their own costs and notes, and shared photos appear separately at the end of the group.
 
 Each payment-history entry is intended to be shown as a separate block, with its photos below its amount and notes.
+
+Sections with no matching entries are intended to be omitted from the report.
 
 **Validation:** At least one content area must be selected.
 
