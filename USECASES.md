@@ -557,11 +557,12 @@ After deletion the vehicle odometer is recalculated from the purchase baseline a
 **Flow:**
 
 1. The user opens a vehicle's analytics.
-2. They see total recorded costs and their distribution.
+2. They see total recorded costs and their distribution across all recorded data.
 3. They see average fuel per refuel entry, average consumption, average price per litre and total litres.
 4. They see operating cost per kilometre and, when a residual value is set, full cost per kilometre using the vehicle's purchase price and residual value. Both values are intended to be unavailable until there is positive distance since the purchase baseline.
 5. They see the monthly estimate of recurring payments.
 6. They see the number of recorded services.
+7. Below the summary they can choose the period for the charts: 30 days, 90 days, one year, all time, or a custom date range.
 
 ### UC-061: Compare cost distributions
 
@@ -585,7 +586,9 @@ After deletion the vehicle odometer is recalculated from the purchase baseline a
 
 1. The user taps the enlarge icon on a time or bar chart.
 2. The chart opens in a large view with title and unit.
-3. They close the view with the close icon.
+3. The period selector is available in the enlarged view as well; changing it updates the chart and its value list.
+4. The underlying values are listed below the chart for closer inspection.
+5. They close the view with the close icon.
 
 ### UC-064: Analyse tyre history
 
@@ -608,6 +611,7 @@ After deletion the vehicle odometer is recalculated from the purchase baseline a
 - Operating cost per kilometre includes service, fuel and recorded vehicle costs, divided by kilometres driven since the vehicle's base odometer.
 - Full cost per kilometre adds the vehicle's purchase price, subtracts its residual value and adds operating costs, divided by kilometres driven since the base odometer. It is unavailable until a residual value is set.
 - Existing purchase-category costs are migrated into the vehicle's purchase price. Their notes, photos and attached document pages are moved into vehicle documents before the old cost entries are removed.
+- The summary metrics and cost-per-kilometre values use all recorded data; the period selector filters the charts and tyre section.
 - Analytics only show data that was actually recorded. Missing fuel, service or payment entries are not estimated.
 - Recurring payments are included as an estimate in monthly metrics; only recorded payment entries count as actually paid costs.
 

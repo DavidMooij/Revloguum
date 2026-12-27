@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View, Text, StyleSheet, ScrollView, Dimensions, TouchableOpacity } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,13 +11,20 @@ import { typography, typeScale } from '../../theme/typography';
 import { spacing, radius } from '../../theme/spacing';
 import { formatCost } from '../../utils/format';
 import ScreenHeader from '../components/ScreenHeader';
+import EmptyState from '../components/EmptyState';
 import LineChart from './components/charts/LineChart';
 import BarChart from './components/charts/BarChart';
 import DonutChart from './components/charts/DonutChart';
 import TyreAnalysisSection from './components/stats/TyreAnalysisSection';
+import StatsDateRangeSelector from './components/stats/StatsDateRangeSelector';
 import { useVehicleStats } from '../../hooks/useVehicleStats';
 import ExpandedChartModal, { type ExpandedChart } from './components/stats/ExpandedChartModal';
 import { useThemedStyles } from '@/theme/readability';
+import {
+  defaultCustomRange,
+  resolveStatsDateRange,
+  type StatsRangePreset
+} from '../../utils/statsDateRange';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'VehicleStats'>;
 
@@ -34,6 +41,13 @@ export default function VehicleStatsScreen() {
   const { vehicleId } = route.params;
   const [transitionDone, setTransitionDone] = useState(false);
   const [expandedChart, setExpandedChart] = useState<ExpandedChart>(null);
+  const [rangePreset, setRangePreset] = useState<StatsRangePreset>('all');
+  const [customFromTs, setCustomFromTs] = useState(() => defaultCustomRange().fromTs);
+  const [customToTs, setCustomToTs] = useState(() => defaultCustomRange().toTs);
+  const statsRange = useMemo(
+    () => resolveStatsDateRange(rangePreset, customFromTs, customToTs),
+    [rangePreset, customFromTs, customToTs]
+  );
 
   useEffect(() => {
     const unsubscribe = navigation.addListener('transitionEnd', () => setTransitionDone(true));
@@ -44,7 +58,7 @@ export default function VehicleStatsScreen() {
     };
   }, [navigation]);
 
-  const stats = useVehicleStats(vehicleId, transitionDone);
+  const stats = useVehicleStats(vehicleId, transitionDone, statsRange);
   const formatChartDate = (ts: number) =>
     new Date(ts).toLocaleDateString(i18n.language, { day: '2-digit', month: 'short' });
 
@@ -59,8 +73,18 @@ export default function VehicleStatsScreen() {
     );
   }
 
+  if (!stats.hasAnyData) {
+    return (
+      <View style={[styles.screen, { paddingTop: insets.top }]}>
+        <ScreenHeader title={t('stats.title')} showBack />
+        <EmptyState icon="chart-line" title={t('stats.noDataTitle')} subtitle={t('stats.noDataHint')} />
+      </View>
+    );
+  }
+
   const {
     moto,
+    hasRangeData,
     count,
     fuelStats,
     averageFuelFillUpLiters,
@@ -164,6 +188,19 @@ export default function VehicleStatsScreen() {
           </View>
         </View>
 
+        <StatsDateRangeSelector
+          preset={rangePreset}
+          onPresetChange={setRangePreset}
+          customFromTs={customFromTs}
+          customToTs={customToTs}
+          onCustomFromChange={setCustomFromTs}
+          onCustomToChange={setCustomToTs}
+        />
+
+        {!hasRangeData ? (
+          <EmptyState icon="chart-line" title={t('stats.noDataInPeriod')} subtitle={t('stats.noDataInPeriodHint')} />
+        ) : (
+          <>
         {monthlyFuelCostBarData.some((d) => d.value > 0) && (
           <ChartCard title={t('stats.fuelCostChart')} unit="CHF" onExpand={() => setExpandedChart('monthlyFuel')}>
             <BarChart
@@ -275,6 +312,8 @@ export default function VehicleStatsScreen() {
         )}
 
         {tyreData.length >= 1 && <TyreAnalysisSection data={tyreData} />}
+          </>
+        )}
       </ScrollView>
 
       <ExpandedChartModal
@@ -287,6 +326,12 @@ export default function VehicleStatsScreen() {
         yearlyPaymentData={yearlyPaymentCostBarData}
         monthlyTotalData={monthlyTotalCostBarData}
         monthlyKmData={monthlyKmLineData}
+        rangePreset={rangePreset}
+        onRangePresetChange={setRangePreset}
+        customFromTs={customFromTs}
+        customToTs={customToTs}
+        onCustomFromChange={setCustomFromTs}
+        onCustomToChange={setCustomToTs}
       />
     </View>
   );

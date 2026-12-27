@@ -1,6 +1,7 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useFocusEffect } from '@react-navigation/native';
+import type { TFunction } from 'i18next';
 import { getDatabase } from '../data/db/database';
 import { SQLiteVehicleRepo } from '../data/repositories/SQLiteVehicleRepo';
 import { SQLiteFuelRepo } from '../data/repositories/SQLiteFuelRepo';
@@ -8,12 +9,25 @@ import { SQLiteServiceEntryRepo } from '../data/repositories/SQLiteServiceEntryR
 import { SQLiteVehicleCostRepo } from '../data/repositories/SQLiteVehicleCostRepo';
 import { SQLitePaymentTypeRepo } from '../data/repositories/SQLitePaymentTypeRepo';
 import { SQLiteKmUpdateRepo } from '../data/repositories/SQLiteKmUpdateRepo';
+import type { Vehicle } from '../domain/entities/Vehicle';
+import type { FuelEntry, FuelStats } from '../domain/entities/FuelEntry';
+import type { ServiceEntry, ServiceEntryWithDetails } from '../domain/entities/ServiceEntry';
+import type { VehicleCost } from '../domain/entities/VehicleCost';
+import type { KmUpdate } from '../domain/entities/KmUpdate';
+import type { PaymentType } from '../domain/entities/PaymentType';
+import type { StatsDateRange } from '../utils/statsDateRange';
 import type { LineChartPoint } from '../screens/Vehicles/components/charts/LineChart';
 import type { BarChartData } from '../screens/Vehicles/components/charts/BarChart';
 import type { DonutSegment } from '../screens/Vehicles/components/charts/DonutChart';
 import { colors } from '../theme/colors';
 import { ServiceTypeLabelService } from '../domain/services/ServiceTypeLabelService';
 import { PaymentTypeLabelService } from '@/domain/services/PaymentTypeLabelService';
+
+const MAX_STATS_ROWS = 100000;
+const DEFAULT_MONTH_BUCKETS = 6;
+const MAX_MONTH_BUCKETS = 24;
+const DEFAULT_YEAR_BUCKETS = 5;
+const MAX_YEAR_BUCKETS = 10;
 
 const SERVICE_TYPE_PALETTE = [
   colors.accent,
@@ -37,6 +51,29 @@ const PAYMENT_CATEGORY_PALETTE: string[] = [
   colors.bg4
 ];
 
+interface MonthBucket {
+  start: number;
+  end: number;
+  label: string;
+}
+
+interface YearBucket {
+  start: number;
+  end: number;
+  label: string;
+}
+
+interface StatsSnapshot {
+  moto: Vehicle;
+  fuelEntries: FuelEntry[];
+  serviceEntries: ServiceEntryWithDetails[];
+  costs: VehicleCost[];
+  kmUpdates: KmUpdate[];
+  paymentIntervals: VehicleCost[];
+  tyreEntries: ServiceEntry[];
+  paymentTypes: PaymentType[];
+}
+
 function colorForPaymentCategory(category: string): string {
   let hash = 0;
   for (let i = 0; i < category.length; i++) {
@@ -45,109 +82,174 @@ function colorForPaymentCategory(category: string): string {
   return PAYMENT_CATEGORY_PALETTE[hash % PAYMENT_CATEGORY_PALETTE.length];
 }
 
+function buildMonthBuckets(range: StatsDateRange, locale: string): MonthBucket[] {
+  const endDate = range.to !== undefined ? new Date(range.to) : new Date();
+  const endMonth = new Date(endDate.getFullYear(), endDate.getMonth(), 1);
+  const startMonth =
+    range.from !== undefined
+      ? new Date(new Date(range.from).getFullYear(), new Date(range.from).getMonth(), 1)
+      : new Date(endMonth.getFullYear(), endMonth.getMonth() - (DEFAULT_MONTH_BUCKETS - 1), 1);
+  const minStart = new Date(endMonth.getFullYear(), endMonth.getMonth() - (MAX_MONTH_BUCKETS - 1), 1);
+  const clampedStart = startMonth < minStart ? minStart : startMonth;
+  const buckets: MonthBucket[] = [];
+
+  for (let offset = 0; ; offset++) {
+    const date = new Date(clampedStart.getFullYear(), clampedStart.getMonth() + offset, 1);
+    if (date > endMonth) break;
+    buckets.push({
+      start: date.getTime(),
+      end: new Date(date.getFullYear(), date.getMonth() + 1, 0, 23, 59, 59, 999).getTime(),
+      label: date.toLocaleString(locale, { month: 'short' })
+    });
+  }
+
+  return buckets;
+}
+
+function buildYearBuckets(range: StatsDateRange): YearBucket[] {
+  const endYear = (range.to !== undefined ? new Date(range.to) : new Date()).getFullYear();
+  const rawStartYear =
+    range.from !== undefined ? new Date(range.from).getFullYear() : endYear - (DEFAULT_YEAR_BUCKETS - 1);
+  const startYear = Math.max(rawStartYear, endYear - (MAX_YEAR_BUCKETS - 1));
+  const buckets: YearBucket[] = [];
+
+  for (let year = startYear; year <= endYear; year++) {
+    buckets.push({
+      start: new Date(year, 0, 1).getTime(),
+      end: new Date(year, 11, 31, 23, 59, 59, 999).getTime(),
+      label: String(year)
+    });
+  }
+
+  return buckets;
+}
+
+function sumInBucket<T>(
+  entries: T[],
+  bucket: { start: number; end: number },
+  getDate: (entry: T) => number,
+  getValue: (entry: T) => number
+): number {
+  let total = 0;
+  for (const entry of entries) {
+    const date = getDate(entry);
+    if (date >= bucket.start && date <= bucket.end) total += getValue(entry);
+  }
+  return total;
+}
+
+function computeFuelStats(entries: FuelEntry[]): FuelStats {
+  const totalLiters = entries.reduce((sum, entry) => sum + entry.liters, 0);
+  const totalCost = entries.reduce((sum, entry) => sum + entry.cost, 0);
+  const totalEntries = entries.length;
+  if (entries.length === 0) {
+    return { totalLiters: 0, totalCost: 0, totalEntries: 0, avgCostPerLiter: 0, avgConsumption: 0 };
+  }
+
+  let minOdo = entries[0].odometerKm;
+  let maxOdo = entries[0].odometerKm;
+  for (const entry of entries) {
+    if (entry.odometerKm < minOdo) minOdo = entry.odometerKm;
+    if (entry.odometerKm > maxOdo) maxOdo = entry.odometerKm;
+  }
+  const kmRange = maxOdo - minOdo;
+
+  return {
+    totalLiters,
+    totalCost,
+    totalEntries,
+    avgCostPerLiter: totalLiters > 0 ? totalCost / totalLiters : 0,
+    avgConsumption: kmRange > 0 ? (totalLiters / kmRange) * 100 : 0
+  };
+}
+
+function aggregateServiceCostsByType(entries: ServiceEntryWithDetails[]): { name: string; translationKey?: string; total: number }[] {
+  const byType = new Map<string, { name: string; translationKey?: string; total: number }>();
+  for (const entry of entries) {
+    if (entry.cost == null) continue;
+    const existing = byType.get(entry.serviceTypeId) ?? {
+      name: entry.serviceTypeName,
+      translationKey: entry.translationKey,
+      total: 0
+    };
+    existing.total += entry.cost;
+    byType.set(entry.serviceTypeId, existing);
+  }
+  return [...byType.values()].sort((a, b) => b.total - a.total);
+}
+
+function aggregateCostsByCategory(costs: VehicleCost[]): { category: string; total: number }[] {
+  const byCategory = new Map<string, number>();
+  for (const cost of costs) {
+    byCategory.set(cost.category, (byCategory.get(cost.category) ?? 0) + cost.amount);
+  }
+  return [...byCategory.entries()].map(([category, total]) => ({ category, total }));
+}
+
 function buildMonthlyData(
-  fuelEntries: any[],
-  serviceEntries: { dateTs: number; cost: number | null }[],
-  vehicleCostEntries: { dateTs: number; amount: number }[],
-  monthCount: number,
-  locale: string
+  fuelEntries: FuelEntry[],
+  serviceEntries: ServiceEntryWithDetails[],
+  vehicleCostEntries: VehicleCost[],
+  buckets: MonthBucket[]
 ): BarChartData[] {
-  const now = new Date();
-  return Array.from({ length: monthCount }, (_, i) => {
-    const d = new Date(now.getFullYear(), now.getMonth() - (monthCount - 1 - i), 1);
-    const start = d.getTime();
-    const end = new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59).getTime();
-
-    const fuelCost = fuelEntries.filter((e) => e.dateTs >= start && e.dateTs <= end).reduce((sum: number, e: any) => sum + e.cost, 0);
-    const serviceCost = serviceEntries.filter((e) => e.dateTs >= start && e.dateTs <= end).reduce((sum, e) => sum + (e.cost ?? 0), 0);
-    const otherCost = vehicleCostEntries.filter((e) => e.dateTs >= start && e.dateTs <= end).reduce((sum, e) => sum + e.amount, 0);
-
+  return buckets.map((bucket) => {
+    const fuelCost = sumInBucket(fuelEntries, bucket, (entry) => entry.dateTs, (entry) => entry.cost);
+    const serviceCost = sumInBucket(serviceEntries, bucket, (entry) => entry.dateTs, (entry) => entry.cost ?? 0);
+    const otherCost = sumInBucket(vehicleCostEntries, bucket, (entry) => entry.dateTs, (entry) => entry.amount);
     return {
-      label: d.toLocaleString(locale, { month: 'short' }),
+      label: bucket.label,
       value: fuelCost + serviceCost + otherCost,
       color: colors.accent
     };
   });
 }
 
-function buildMonthlyKmData(readings: { dateTs: number; odometerKm: number }[], monthCount: number, locale: string): LineChartPoint[] {
+function buildMonthlyKmData(readings: { dateTs: number; odometerKm: number }[], buckets: MonthBucket[]): LineChartPoint[] {
   if (readings.length === 0) return [];
 
-  const now = new Date();
-  const months = Array.from({ length: monthCount }, (_, i) => {
-    const d = new Date(now.getFullYear(), now.getMonth() - (monthCount - 1 - i), 1);
-    return {
-      d,
-      start: d.getTime(),
-      end: new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59).getTime()
-    };
-  });
-
-  const lastOdoPerMonth = months.map(({ start, end }) => {
-    const inMonth = readings.filter((e) => e.dateTs >= start && e.dateTs <= end);
+  const lastOdoPerMonth = buckets.map((bucket) => {
+    const inMonth = readings.filter((entry) => entry.dateTs >= bucket.start && entry.dateTs <= bucket.end);
     if (inMonth.length === 0) return null;
-    return Math.max(...inMonth.map((e) => e.odometerKm));
+    return Math.max(...inMonth.map((entry) => entry.odometerKm));
   });
 
   const points: LineChartPoint[] = [];
-  for (let i = 1; i < months.length; i++) {
-    const curr = lastOdoPerMonth[i];
-    if (curr === null) continue;
-    let prev: number | null = null;
+  for (let i = 1; i < buckets.length; i++) {
+    const current = lastOdoPerMonth[i];
+    if (current === null) continue;
+    let previous: number | null = null;
     for (let j = i - 1; j >= 0; j--) {
       if (lastOdoPerMonth[j] !== null) {
-        prev = lastOdoPerMonth[j];
+        previous = lastOdoPerMonth[j];
         break;
       }
     }
-    if (prev === null) continue;
-    const km = curr - prev;
+    if (previous === null) continue;
+    const km = current - previous;
     if (km <= 0) continue;
     points.push({
-      x: months[i].d.getTime(),
+      x: new Date(buckets[i].start).getTime(),
       y: km,
-      label: months[i].d.toLocaleString(locale, { month: 'short' })
+      label: buckets[i].label
     });
   }
   return points;
 }
 
-function buildMonthlyPaymentCostData(
-  paymentEntries: { dateTs: number; amount: number }[],
-  monthCount: number,
-  locale: string
-): BarChartData[] {
-  const now = new Date();
-  return Array.from({ length: monthCount }, (_, i) => {
-    const d = new Date(now.getFullYear(), now.getMonth() - (monthCount - 1 - i), 1);
-    const start = d.getTime();
-    const end = new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59).getTime();
-
-    const total = paymentEntries.filter((e) => e.dateTs >= start && e.dateTs <= end).reduce((sum, e) => sum + e.amount, 0);
-
-    return {
-      label: d.toLocaleString(locale, { month: 'short' }),
-      value: total,
-      color: colors.warning
-    };
-  });
+function buildMonthlyPaymentCostData(costs: VehicleCost[], buckets: MonthBucket[]): BarChartData[] {
+  return buckets.map((bucket) => ({
+    label: bucket.label,
+    value: sumInBucket(costs, bucket, (entry) => entry.dateTs, (entry) => entry.amount),
+    color: colors.warning
+  }));
 }
 
-function buildYearlyPaymentCostData(paymentEntries: { dateTs: number; amount: number }[], yearCount: number): BarChartData[] {
-  const now = new Date();
-  return Array.from({ length: yearCount }, (_, i) => {
-    const year = now.getFullYear() - (yearCount - 1 - i);
-    const start = new Date(year, 0, 1).getTime();
-    const end = new Date(year, 11, 31, 23, 59, 59).getTime();
-
-    const total = paymentEntries.filter((e) => e.dateTs >= start && e.dateTs <= end).reduce((sum, e) => sum + e.amount, 0);
-
-    return {
-      label: String(year),
-      value: total,
-      color: colors.success
-    };
-  });
+function buildYearlyPaymentCostData(costs: VehicleCost[], buckets: YearBucket[]): BarChartData[] {
+  return buckets.map((bucket) => ({
+    label: bucket.label,
+    value: sumInBucket(costs, bucket, (entry) => entry.dateTs, (entry) => entry.amount),
+    color: colors.success
+  }));
 }
 
 export interface TyreDataPoint {
@@ -158,10 +260,12 @@ export interface TyreDataPoint {
 }
 
 export interface VehicleStatsData {
-  moto: any;
+  moto: Vehicle;
+  hasAnyData: boolean;
+  hasRangeData: boolean;
   count: number;
   serviceCost: number;
-  fuelStats: any;
+  fuelStats: FuelStats;
   otherCost: number;
   totalCost: number;
   averageFuelFillUpLiters: number;
@@ -181,9 +285,167 @@ export interface VehicleStatsData {
   tyreData: TyreDataPoint[];
 }
 
-export function useVehicleStats(vehicleId: string, enabled = true): VehicleStatsData | null {
+function buildVehicleStats(snapshot: StatsSnapshot, range: StatsDateRange | undefined, t: TFunction, locale: string): VehicleStatsData {
+  const from = range?.from;
+  const to = range?.to;
+  const inRange = (ts: number) => (from === undefined || ts >= from) && (to === undefined || ts <= to);
+
+  const { moto, paymentTypes, paymentIntervals } = snapshot;
+  const paymentTypeById = new Map(paymentTypes.map((pt) => [pt.id, pt]));
+
+  const allFuelStats = computeFuelStats(snapshot.fuelEntries);
+  const allServiceCost = snapshot.serviceEntries.reduce((sum, entry) => sum + (entry.cost ?? 0), 0);
+  const allOtherCost = snapshot.costs.reduce((sum, cost) => sum + cost.amount, 0);
+  const allCostsByCategory = aggregateCostsByCategory(snapshot.costs);
+  const totalCost = allServiceCost + allFuelStats.totalCost + allOtherCost;
+  const operatingCosts = totalCost;
+  const totalKm = Math.max(0, moto.currentOdometer - moto.baseOdometer);
+  const averageFuelFillUpLiters = allFuelStats.totalEntries > 0 ? allFuelStats.totalLiters / allFuelStats.totalEntries : 0;
+  const operatingCostPerKm = totalKm > 0 ? operatingCosts / totalKm : null;
+  const fullCostPerKm =
+    totalKm > 0 && moto.residualValue != null
+      ? ((moto.purchasePrice ?? 0) - moto.residualValue + operatingCosts) / totalKm
+      : null;
+
+  const insuranceCost = allCostsByCategory.find((c) => c.category === 'insurance')?.total ?? 0;
+  const maintenanceCost = allCostsByCategory.find((c) => c.category === 'maintenance')?.total ?? 0;
+  const otherVehicleCost = allCostsByCategory
+    .filter((c) => c.category !== 'insurance' && c.category !== 'maintenance')
+    .reduce((sum, c) => sum + c.total, 0);
+
+  const costDonutData: DonutSegment[] = [
+    { label: 'stats.service', value: allServiceCost, color: colors.accent },
+    { label: 'stats.fuel', value: allFuelStats.totalCost, color: colors.accentBright },
+    { label: 'stats.insurance', value: insuranceCost, color: colors.warning },
+    { label: 'stats.maintenance', value: maintenanceCost, color: colors.success },
+    { label: 'stats.other', value: otherVehicleCost, color: colors.bg4 }
+  ].filter((entry) => entry.value > 0);
+
+  const fuelEntries = snapshot.fuelEntries.filter((entry) => inRange(entry.dateTs));
+  const serviceEntries = snapshot.serviceEntries.filter((entry) => inRange(entry.dateTs));
+  const costs = snapshot.costs.filter((entry) => inRange(entry.dateTs));
+  const kmUpdates = snapshot.kmUpdates.filter((entry) => inRange(entry.dateTs));
+  const tyreEntries = snapshot.tyreEntries.filter((entry) => inRange(entry.dateTs));
+  const hasAnyData =
+    snapshot.fuelEntries.length > 0 ||
+    snapshot.serviceEntries.length > 0 ||
+    snapshot.costs.length > 0 ||
+    snapshot.kmUpdates.length > 0 ||
+    snapshot.paymentIntervals.length > 0;
+  const hasRangeData = fuelEntries.length > 0 || serviceEntries.length > 0 || costs.length > 0 || kmUpdates.length > 0;
+
+  const serviceTypeCosts = aggregateServiceCostsByType(serviceEntries);
+  const serviceTypeCostData: DonutSegment[] = serviceTypeCosts
+    .filter((entry) => entry.total > 0)
+    .map((entry, index) => ({
+      label: ServiceTypeLabelService.getLabel(entry, t),
+      value: entry.total,
+      color: SERVICE_TYPE_PALETTE[index % SERVICE_TYPE_PALETTE.length]
+    }));
+
+  const costsByCategory = aggregateCostsByCategory(costs);
+  const paymentTypeCostData: DonutSegment[] = costsByCategory
+    .filter((entry) => entry.total > 0)
+    .map((entry) => {
+      const paymentType = paymentTypeById.get(entry.category);
+      return {
+        label: paymentType
+          ? PaymentTypeLabelService.getLabel(paymentType, t)
+          : (() => {
+              const key = `costs.categories.${entry.category}`;
+              const translated = t(key);
+              return translated === key ? entry.category : translated;
+            })(),
+        value: entry.total,
+        color: colorForPaymentCategory(entry.category)
+      };
+    });
+
+  const priceLineData: LineChartPoint[] = fuelEntries
+    .filter((entry) => entry.liters > 0)
+    .map((entry) => ({
+      x: entry.dateTs,
+      y: parseFloat((entry.cost / entry.liters).toFixed(3))
+    }));
+
+  const consumptionLineData: LineChartPoint[] = fuelEntries
+    .slice(1)
+    .map((entry, index) => {
+      const previous = fuelEntries[index];
+      const km = entry.odometerKm - previous.odometerKm;
+      if (km <= 0) return null;
+      return {
+        x: entry.dateTs,
+        y: parseFloat(((entry.liters / km) * 100).toFixed(2))
+      };
+    })
+    .filter(Boolean) as LineChartPoint[];
+
+  const monthBuckets = buildMonthBuckets(range ?? {}, locale);
+  const yearBuckets = buildYearBuckets(range ?? {});
+
+  const monthlyFuelCostBarData: BarChartData[] = monthBuckets.map((bucket) => ({
+    label: bucket.label,
+    value: sumInBucket(fuelEntries, bucket, (entry) => entry.dateTs, (entry) => entry.cost),
+    color: colors.accentBright
+  }));
+
+  const monthlyTotalCostBarData = buildMonthlyData(fuelEntries, serviceEntries, costs, monthBuckets);
+  const monthlyPaymentCostBarData = buildMonthlyPaymentCostData(costs, monthBuckets);
+  const yearlyPaymentCostBarData = buildYearlyPaymentCostData(costs, yearBuckets);
+
+  const monthlyPaymentEstimate = paymentIntervals.reduce((sum, interval) => {
+    if (interval.intervalType === 'monthly') return sum + interval.amount;
+    if (interval.intervalType === 'yearly') return sum + interval.amount / 12;
+    if (interval.intervalType === 'custom' && interval.intervalDays) {
+      return sum + (interval.amount * 30) / interval.intervalDays;
+    }
+    return sum;
+  }, 0);
+
+  const monthlyKmLineData = buildMonthlyKmData([...fuelEntries, ...kmUpdates], monthBuckets);
+
+  const tyreData: TyreDataPoint[] = tyreEntries.map((entry, index) => ({
+    dateTs: entry.dateTs,
+    odometerKm: entry.odometerKm,
+    kmSincePrev: index > 0 ? entry.odometerKm - tyreEntries[index - 1].odometerKm : null,
+    notes: entry.notes
+  }));
+
+  return {
+    moto,
+    hasAnyData,
+    hasRangeData,
+    count: snapshot.serviceEntries.length,
+    serviceCost: allServiceCost,
+    fuelStats: allFuelStats,
+    otherCost: allOtherCost,
+    totalCost,
+    averageFuelFillUpLiters,
+    operatingCostPerKm,
+    fullCostPerKm,
+    costDonutData,
+    paymentTypeCostData,
+    monthlyPaymentCostBarData,
+    yearlyPaymentCostBarData,
+    monthlyPaymentEstimate,
+    serviceTypeCostData,
+    priceLineData,
+    consumptionLineData,
+    monthlyFuelCostBarData,
+    monthlyTotalCostBarData,
+    monthlyKmLineData,
+    tyreData
+  };
+}
+
+export function useVehicleStats(
+  vehicleId: string,
+  enabled = true,
+  range?: StatsDateRange
+): VehicleStatsData | null {
   const { t, i18n } = useTranslation();
-  const [data, setData] = useState<VehicleStatsData | null>(null);
+  const [snapshot, setSnapshot] = useState<StatsSnapshot | null>(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -192,188 +454,42 @@ export function useVehicleStats(vehicleId: string, enabled = true): VehicleStats
 
       (async () => {
         const db = await getDatabase();
-        const vehicleRepo = new SQLiteVehicleRepo(db);
         const fuelRepo = new SQLiteFuelRepo(db);
-        const serviceRepo = new SQLiteServiceEntryRepo(db);
-        const costRepo = new SQLiteVehicleCostRepo(db);
-        const paymentTypeRepo = new SQLitePaymentTypeRepo(db);
 
-        const moto = await vehicleRepo.getById(vehicleId);
+        const moto = await new SQLiteVehicleRepo(db).getById(vehicleId);
         if (!moto || cancelled) return;
 
-        const [
-          count,
-          serviceCost,
-          fuelStats,
-          otherCost,
-          allFuel,
+        const [fuelEntries, serviceEntries, costs, kmUpdates, paymentIntervals, tyreEntries, paymentTypes] = await Promise.all([
+          fuelRepo.fetchFiltered({ vehicleId, limit: MAX_STATS_ROWS }),
+          new SQLiteServiceEntryRepo(db).fetchFiltered({ vehicleId, limit: MAX_STATS_ROWS }),
+          new SQLiteVehicleCostRepo(db).getAll(vehicleId),
+          new SQLiteKmUpdateRepo(db).fetchForVehicle(vehicleId),
+          new SQLiteVehicleCostRepo(db).getIntervals(vehicleId),
+          new SQLiteServiceEntryRepo(db).getAllByTypeForVehicle(vehicleId, 'sys_tyre'),
+          new SQLitePaymentTypeRepo(db).getAll()
+        ]);
+
+        if (cancelled) return;
+        setSnapshot({
+          moto,
+          fuelEntries: [...fuelEntries].reverse(),
+          serviceEntries,
+          costs,
           kmUpdates,
-          costsByCategory,
-          serviceTypeCosts,
-          allServiceDates,
-          allVehicleCostDates,
           paymentIntervals,
           tyreEntries,
           paymentTypes
-        ] = await Promise.all([
-          serviceRepo.getCountForVehicle(vehicleId),
-          serviceRepo.getTotalCostForVehicle(vehicleId),
-          fuelRepo.getStats({ vehicleId }),
-          costRepo.getTotalCost(vehicleId),
-          fuelRepo.fetchFiltered({ vehicleId, limit: 500 }),
-          new SQLiteKmUpdateRepo(db).fetchForVehicle(vehicleId),
-          costRepo.getCostsByCategory(vehicleId),
-          serviceRepo.getCostByServiceType(vehicleId),
-          serviceRepo.getAllWithDates(vehicleId),
-          costRepo.getAllWithDates(vehicleId),
-          costRepo.getIntervals(vehicleId),
-          serviceRepo.getAllByTypeForVehicle(vehicleId, 'sys_tyre'),
-          paymentTypeRepo.getAll()
-        ]);
-
-        const paymentTypeById = new Map(paymentTypes.map((pt) => [pt.id, pt]));
-
-        const fuelEntries = [...allFuel].reverse();
-        const totalCost = serviceCost + fuelStats.totalCost + otherCost;
-        const operatingCosts = serviceCost + fuelStats.totalCost + otherCost;
-        const totalKm = Math.max(0, moto.currentOdometer - moto.baseOdometer);
-        const averageFuelFillUpLiters = fuelStats.totalEntries > 0 ? fuelStats.totalLiters / fuelStats.totalEntries : 0;
-        const operatingCostPerKm = totalKm > 0 ? operatingCosts / totalKm : null;
-        const fullCostPerKm =
-          totalKm > 0 && moto.residualValue != null
-            ? ((moto.purchasePrice ?? 0) - moto.residualValue + operatingCosts) / totalKm
-            : null;
-
-        const insuranceCost = costsByCategory.find((c) => c.category === 'insurance')?.total ?? 0;
-        const maintenanceCost = costsByCategory.find((c) => c.category === 'maintenance')?.total ?? 0;
-        const otherVehicleCost = costsByCategory
-          .filter((c) => c.category !== 'insurance' && c.category !== 'maintenance')
-          .reduce((sum, c) => sum + c.total, 0);
-
-        const costDonutData: DonutSegment[] = [
-          { label: 'stats.service', value: serviceCost, color: colors.accent },
-          { label: 'stats.fuel', value: fuelStats.totalCost, color: colors.accentBright },
-          { label: 'stats.insurance', value: insuranceCost, color: colors.warning },
-          { label: 'stats.maintenance', value: maintenanceCost, color: colors.success },
-          { label: 'stats.other', value: otherVehicleCost, color: colors.bg4 }
-        ].filter((d) => d.value > 0);
-
-        const serviceTypeCostData: DonutSegment[] = serviceTypeCosts
-          .filter((s) => s.total > 0)
-          .map((s, i) => ({
-            label: ServiceTypeLabelService.getLabel(s, t),
-            value: s.total,
-            color: SERVICE_TYPE_PALETTE[i % SERVICE_TYPE_PALETTE.length]
-          }));
-
-        const paymentTypeCostData: DonutSegment[] = costsByCategory
-          .filter((c) => c.total > 0)
-          .map((c) => {
-            const paymentType = paymentTypeById.get(c.category);
-
-            return {
-              label: paymentType
-                ? PaymentTypeLabelService.getLabel(paymentType, t)
-                : (() => {
-                    const key = `costs.categories.${c.category}`;
-                    const translated = t(key);
-                    return translated === key ? c.category : translated;
-                  })(),
-              value: c.total,
-              color: colorForPaymentCategory(c.category)
-            };
-          });
-
-        const priceLineData: LineChartPoint[] = fuelEntries
-          .filter((e: any) => e.liters > 0)
-          .map((e: any) => ({
-            x: e.dateTs,
-            y: parseFloat((e.cost / e.liters).toFixed(3))
-          }));
-
-        const consumptionLineData: LineChartPoint[] = fuelEntries
-          .slice(1)
-          .map((e: any, i: number) => {
-            const prev = fuelEntries[i];
-            const km = e.odometerKm - prev.odometerKm;
-            if (km <= 0) return null;
-            return {
-              x: e.dateTs,
-              y: parseFloat(((e.liters / km) * 100).toFixed(2))
-            };
-          })
-          .filter(Boolean) as LineChartPoint[];
-
-        const monthlyFuelCostBarData: BarChartData[] = Array.from({ length: 6 }, (_, i) => {
-          const now2 = new Date();
-          const d = new Date(now2.getFullYear(), now2.getMonth() - (5 - i), 1);
-          const start = d.getTime();
-          const end = new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59).getTime();
-          const total = fuelEntries
-            .filter((e: any) => e.dateTs >= start && e.dateTs <= end)
-            .reduce((sum: number, e: any) => sum + e.cost, 0);
-          return {
-            label: d.toLocaleString(i18n.language, { month: 'short' }),
-            value: total,
-            color: colors.accentBright
-          };
-        });
-
-        const monthlyTotalCostBarData = buildMonthlyData(fuelEntries, allServiceDates, allVehicleCostDates, 6, i18n.language);
-
-        const monthlyPaymentCostBarData = buildMonthlyPaymentCostData(allVehicleCostDates, 6, i18n.language);
-
-        const yearlyPaymentCostBarData = buildYearlyPaymentCostData(allVehicleCostDates, 5);
-
-        const monthlyPaymentEstimate = paymentIntervals.reduce((sum, interval) => {
-          if (interval.intervalType === 'monthly') return sum + interval.amount;
-          if (interval.intervalType === 'yearly') return sum + interval.amount / 12;
-          if (interval.intervalType === 'custom' && interval.intervalDays) {
-            return sum + (interval.amount * 30) / interval.intervalDays;
-          }
-          return sum;
-        }, 0);
-
-        const monthlyKmLineData = buildMonthlyKmData([...fuelEntries, ...kmUpdates], 6, i18n.language);
-
-        const tyreData: TyreDataPoint[] = tyreEntries.map((e, i) => ({
-          dateTs: e.dateTs,
-          odometerKm: e.odometerKm,
-          kmSincePrev: i > 0 ? e.odometerKm - tyreEntries[i - 1].odometerKm : null,
-          notes: e.notes
-        }));
-
-        if (cancelled) return;
-        setData({
-          moto,
-          count,
-          serviceCost,
-          fuelStats,
-          otherCost,
-          totalCost,
-          averageFuelFillUpLiters,
-          operatingCostPerKm,
-          fullCostPerKm,
-          costDonutData,
-          paymentTypeCostData,
-          monthlyPaymentCostBarData,
-          yearlyPaymentCostBarData,
-          monthlyPaymentEstimate,
-          serviceTypeCostData,
-          priceLineData,
-          consumptionLineData,
-          monthlyFuelCostBarData,
-          monthlyTotalCostBarData,
-          monthlyKmLineData,
-          tyreData
         });
       })();
 
       return () => {
         cancelled = true;
       };
-    }, [vehicleId, i18n.language, t, enabled])
+    }, [vehicleId, enabled])
   );
 
-  return data;
+  return useMemo(
+    () => (snapshot ? buildVehicleStats(snapshot, range, t, i18n.language) : null),
+    [snapshot, range?.from, range?.to, t, i18n.language]
+  );
 }

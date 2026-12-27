@@ -1,15 +1,18 @@
 import React from 'react';
-import { Dimensions, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Dimensions, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { FontAwesome5 as Icon } from '@expo/vector-icons';
 import { colors } from '../../../../theme/colors';
 import { radius, spacing } from '../../../../theme/spacing';
 import { typography, typeScale } from '../../../../theme/typography';
+import { formatCost } from '../../../../utils/format';
 import type { BarChartData } from '../charts/BarChart';
 import BarChart from '../charts/BarChart';
 import type { LineChartPoint } from '../charts/LineChart';
 import LineChart from '../charts/LineChart';
+import StatsDateRangeSelector from './StatsDateRangeSelector';
+import type { StatsRangePreset } from '../../../../utils/statsDateRange';
 import { useThemedStyles } from '@/theme/readability';
 
 export type ExpandedChart =
@@ -25,6 +28,12 @@ interface Props {
   yearlyPaymentData: BarChartData[];
   monthlyTotalData: BarChartData[];
   monthlyKmData: LineChartPoint[];
+  rangePreset: StatsRangePreset;
+  onRangePresetChange: (preset: StatsRangePreset) => void;
+  customFromTs: number;
+  customToTs: number;
+  onCustomFromChange: (ts: number) => void;
+  onCustomToChange: (ts: number) => void;
 }
 
 const CHART_WIDTH = Dimensions.get('window').width - spacing.lg * 2;
@@ -38,14 +47,35 @@ export default function ExpandedChartModal({
   monthlyPaymentData,
   yearlyPaymentData,
   monthlyTotalData,
-  monthlyKmData
+  monthlyKmData,
+  rangePreset,
+  onRangePresetChange,
+  customFromTs,
+  customToTs,
+  onCustomFromChange,
+  onCustomToChange
 }: Props) {
   const styles = useThemedStyles(baseStyles);
   const { t, i18n } = useTranslation();
   const formatChartDate = (ts: number) =>
     new Date(ts).toLocaleDateString(i18n.language, { day: '2-digit', month: 'short' });
+  const formatDetailDate = (ts: number) =>
+    new Date(ts).toLocaleDateString(i18n.language, { day: '2-digit', month: 'short', year: 'numeric' });
 
   const details = getChartDetails(chart, t);
+  const detailRows = getDetailRows(
+    chart,
+    {
+      priceData,
+      consumptionData,
+      monthlyFuelData,
+      monthlyPaymentData,
+      yearlyPaymentData,
+      monthlyTotalData,
+      monthlyKmData
+    },
+    formatDetailDate
+  );
 
   return (
     <Modal visible={chart !== null} animationType="slide" statusBarTranslucent>
@@ -60,82 +90,147 @@ export default function ExpandedChartModal({
           </TouchableOpacity>
         </View>
 
-        <View style={styles.chartArea}>
-          {chart === 'price' && priceData.length >= 2 && (
-            <LineChart
-              data={priceData}
-              width={CHART_WIDTH}
-              height={420}
-              color={colors.accent}
-              unit="CHF/L"
-              formatY={(value) => value.toFixed(2)}
-              formatX={formatChartDate}
-              showDots
-            />
-          )}
-          {chart === 'consumption' && consumptionData.length >= 2 && (
-            <LineChart
-              data={consumptionData}
-              width={CHART_WIDTH}
-              height={420}
-              color={colors.accentBright}
-              unit="L/100km"
-              formatY={(value) => value.toFixed(1)}
-              formatX={formatChartDate}
-              showDots
-            />
-          )}
-          {chart === 'monthlyFuel' && (
-            <BarChart
-              data={monthlyFuelData}
-              width={CHART_WIDTH}
-              height={420}
-              color={colors.accentBright}
-              formatValue={(value) => value.toFixed(0)}
-            />
-          )}
-          {chart === 'monthlyPayments' && (
-            <BarChart
-              data={monthlyPaymentData}
-              width={CHART_WIDTH}
-              height={420}
-              color={colors.warning}
-              formatValue={(value) => value.toFixed(0)}
-            />
-          )}
-          {chart === 'yearlyPayments' && (
-            <BarChart
-              data={yearlyPaymentData}
-              width={CHART_WIDTH}
-              height={420}
-              color={colors.success}
-              formatValue={(value) => value.toFixed(0)}
-            />
-          )}
-          {chart === 'monthlyTotal' && (
-            <BarChart
-              data={monthlyTotalData}
-              width={CHART_WIDTH}
-              height={420}
-              color={colors.accent}
-              formatValue={(value) => value.toFixed(0)}
-            />
-          )}
-          {chart === 'monthlyKm' && monthlyKmData.length >= 2 && (
-            <LineChart
-              data={monthlyKmData}
-              width={CHART_WIDTH}
-              height={420}
-              color={colors.success}
-              unit={t('stats.km')}
-              formatY={(value) => value.toFixed(0)}
-              showDots
-            />
-          )}
-        </View>
+        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          <StatsDateRangeSelector
+            preset={rangePreset}
+            onPresetChange={onRangePresetChange}
+            customFromTs={customFromTs}
+            customToTs={customToTs}
+            onCustomFromChange={onCustomFromChange}
+            onCustomToChange={onCustomToChange}
+          />
+
+          <View style={styles.chartArea}>
+            {chart === 'price' && priceData.length >= 2 && (
+              <LineChart
+                data={priceData}
+                width={CHART_WIDTH}
+                height={380}
+                color={colors.accent}
+                unit="CHF/L"
+                formatY={(value) => value.toFixed(2)}
+                formatX={formatChartDate}
+                showDots
+              />
+            )}
+            {chart === 'consumption' && consumptionData.length >= 2 && (
+              <LineChart
+                data={consumptionData}
+                width={CHART_WIDTH}
+                height={380}
+                color={colors.accentBright}
+                unit="L/100km"
+                formatY={(value) => value.toFixed(1)}
+                formatX={formatChartDate}
+                showDots
+              />
+            )}
+            {chart === 'monthlyFuel' && (
+              <BarChart
+                data={monthlyFuelData}
+                width={CHART_WIDTH}
+                height={380}
+                color={colors.accentBright}
+                formatValue={(value) => value.toFixed(0)}
+              />
+            )}
+            {chart === 'monthlyPayments' && (
+              <BarChart
+                data={monthlyPaymentData}
+                width={CHART_WIDTH}
+                height={380}
+                color={colors.warning}
+                formatValue={(value) => value.toFixed(0)}
+              />
+            )}
+            {chart === 'yearlyPayments' && (
+              <BarChart
+                data={yearlyPaymentData}
+                width={CHART_WIDTH}
+                height={380}
+                color={colors.success}
+                formatValue={(value) => value.toFixed(0)}
+              />
+            )}
+            {chart === 'monthlyTotal' && (
+              <BarChart
+                data={monthlyTotalData}
+                width={CHART_WIDTH}
+                height={380}
+                color={colors.accent}
+                formatValue={(value) => value.toFixed(0)}
+              />
+            )}
+            {chart === 'monthlyKm' && monthlyKmData.length >= 2 && (
+              <LineChart
+                data={monthlyKmData}
+                width={CHART_WIDTH}
+                height={380}
+                color={colors.success}
+                unit={t('stats.km')}
+                formatY={(value) => value.toFixed(0)}
+                showDots
+              />
+            )}
+          </View>
+
+          {detailRows.length > 0 ? (
+            <View style={styles.detailList}>
+              <Text style={styles.detailTitle}>{t('stats.details')}</Text>
+              {detailRows.map((row, index) => (
+                <View key={`${row.label}-${index}`} style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>{row.label}</Text>
+                  <Text style={styles.detailValue}>{row.value}</Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
+        </ScrollView>
       </SafeAreaView>
     </Modal>
   );
+}
+
+function getDetailRows(
+  chart: ExpandedChart,
+  data: {
+    priceData: LineChartPoint[];
+    consumptionData: LineChartPoint[];
+    monthlyFuelData: BarChartData[];
+    monthlyPaymentData: BarChartData[];
+    yearlyPaymentData: BarChartData[];
+    monthlyTotalData: BarChartData[];
+    monthlyKmData: LineChartPoint[];
+  },
+  formatDate: (ts: number) => string
+): { label: string; value: string }[] {
+  const fromBarData = (rows: BarChartData[], format: (value: number) => string) =>
+    rows.map((row) => ({ label: row.label, value: format(row.value) }));
+
+  switch (chart) {
+    case 'price':
+      return data.priceData.map((point) => ({ label: formatDate(point.x), value: formatCost(point.y) }));
+    case 'consumption':
+      return data.consumptionData.map((point) => ({
+        label: formatDate(point.x),
+        value: `${point.y.toFixed(2)} L/100km`
+      }));
+    case 'monthlyFuel':
+      return fromBarData(data.monthlyFuelData, formatCost);
+    case 'monthlyPayments':
+      return fromBarData(data.monthlyPaymentData, formatCost);
+    case 'yearlyPayments':
+      return fromBarData(data.yearlyPaymentData, formatCost);
+    case 'monthlyTotal':
+      return fromBarData(data.monthlyTotalData, formatCost);
+    case 'monthlyKm':
+      return data.monthlyKmData.map((point) => ({
+        label: point.label ?? formatDate(point.x),
+        value: `${point.y.toFixed(0)} km`
+      }));
+    default:
+      return [];
+  }
 }
 
 function getChartDetails(chart: ExpandedChart, t: (key: string) => string): { title: string; unit: string } {
@@ -188,10 +283,46 @@ const baseStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center'
   },
+  content: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xxxl,
+    gap: spacing.lg
+  },
   chartArea: {
-    flex: 1,
+    alignItems: 'center'
+  },
+  detailList: {
+    backgroundColor: colors.bg1,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border1,
+    padding: spacing.md,
+    gap: spacing.xs
+  },
+  detailTitle: {
+    ...typography.overline,
+    color: colors.text2,
+    marginBottom: spacing.xs
+  },
+  detailRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.lg
+    gap: spacing.md,
+    paddingVertical: spacing.xs,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border0
+  },
+  detailLabel: {
+    ...typography.bodySmall,
+    color: colors.text1,
+    flex: 1
+  },
+  detailValue: {
+    ...typography.bodySmall,
+    fontWeight: '700',
+    color: colors.text0,
+    fontVariant: ['tabular-nums']
   }
 });
