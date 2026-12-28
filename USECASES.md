@@ -290,7 +290,7 @@ Service intervals, payment intervals and vehicle documents are edited separately
 8. When there are valid unsaved changes the Save button appears.
 9. They save the intervals; the Save button then disappears.
 
-**Outcome:** Next due date, monthly estimate and optional payment reminders can be calculated.
+**Outcome:** The start date is the first due date. Next due date, monthly estimate and optional payment reminders can be calculated. When a payment is linked to an interval, it settles the oldest unpaid overdue occurrence first; otherwise the nearest upcoming occurrence is used.
 
 ### UC-027: Delete vehicle
 

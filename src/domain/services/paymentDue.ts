@@ -147,7 +147,7 @@ export function computePaymentDueOccurrences(input: {
     if (!isPaymentInterval(interval)) continue;
     if (paymentIntervalDays(interval) == null) continue;
 
-    for (let step = 1; step <= MAX_OCCURRENCES; step++) {
+    for (let step = 0; step <= MAX_OCCURRENCES; step++) {
       const dueTs = nextDueTsFromStep(interval, step);
 
       const key = buildPaymentDueKey(interval.id, dueTs);
@@ -203,27 +203,16 @@ export function pickBestUnpaidDueForPayment(input: {
     horizonEndTs
   });
 
-  const candidates = [...due.overdue, ...due.upcoming].filter((item) => item.intervalId === input.interval.id);
-
-  if (!candidates.length) return null;
-
-  const toleranceDays = Math.max(DAYS_PER_MONTH, intervalDays * 2);
-  const toleranceMs = toleranceDays * MS_PER_DAY;
-
-  candidates.sort((a, b) => {
-    const da = Math.abs(a.dueTs - input.paymentDateTs);
-    const db = Math.abs(b.dueTs - input.paymentDateTs);
-    return da - db;
-  });
-
-  const nearest = candidates[0];
-  if (Math.abs(nearest.dueTs - input.paymentDateTs) <= toleranceMs) {
-    return nearest.dueTs;
+  const overdueForInterval = due.overdue.filter((item) => item.intervalId === input.interval.id);
+  if (overdueForInterval.length > 0) {
+    return overdueForInterval.reduce((oldest, item) => (item.dueTs < oldest.dueTs ? item : oldest)).dueTs;
   }
 
-  const nearestOverdue = due.overdue.find((item) => item.intervalId === input.interval.id);
-  if (nearestOverdue) return nearestOverdue.dueTs;
+  const upcomingForInterval = due.upcoming.filter((item) => item.intervalId === input.interval.id);
+  if (upcomingForInterval.length === 0) return null;
 
-  const nearestUpcoming = due.upcoming.find((item) => item.intervalId === input.interval.id);
-  return nearestUpcoming?.dueTs ?? null;
+  const nearestUpcoming = upcomingForInterval.reduce((nearest, item) =>
+    Math.abs(item.dueTs - input.paymentDateTs) < Math.abs(nearest.dueTs - input.paymentDateTs) ? item : nearest
+  );
+  return nearestUpcoming.dueTs;
 }
