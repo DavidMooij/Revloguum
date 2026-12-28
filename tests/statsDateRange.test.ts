@@ -21,13 +21,15 @@ test('default custom range covers the last 30 calendar days', () => {
 });
 
 test('preset ranges use the shared date presets', () => {
-  const now = Date.now();
+  const before = Date.now();
   const range = resolveStatsDateRange('last30', 0, 0);
+  const after = Date.now();
 
   assert.ok(range.from !== undefined);
   assert.ok(range.to !== undefined);
   assert.ok(range.to - range.from >= 29 * 86400000);
-  assert.ok(range.to <= now);
+  assert.ok(range.to >= before);
+  assert.ok(range.to <= after);
 
   assert.deepEqual(resolveStatsDateRange('all', 0, 0), { from: undefined, to: undefined });
 });
