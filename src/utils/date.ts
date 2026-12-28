@@ -1,4 +1,5 @@
 import { format, formatDistanceToNow, subDays, subYears } from 'date-fns';
+import { MS_PER_DAY } from '../domain/constants';
 
 export function todayTs(): number {
   return Date.now();
@@ -6,6 +7,14 @@ export function todayTs(): number {
 
 export function formatDate(ts: number): string {
   return format(new Date(ts), 'dd MMM yyyy');
+}
+
+export function formatDateShort(ts: number): string {
+  return format(new Date(ts), 'dd.MM.');
+}
+
+export function daysSince(ts: number, nowTs: number = Date.now()): number {
+  return Math.floor((nowTs - ts) / MS_PER_DAY);
 }
 
 export function formatDateRelative(ts: number): string {

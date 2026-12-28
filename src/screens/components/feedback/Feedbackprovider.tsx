@@ -6,6 +6,7 @@ import { haptic } from '@/utils/haptics';
 import Toast from './Toast';
 import type { ToastOptions, ToastItem, CelebrationOptions, CelebrationState, FeedbackVariant } from './types';
 import CelebrationOverlay from './Celebrationoverlay';
+import { useThemedStyles } from '@/theme/readability';
 
 const DEFAULT_ICON: Record<FeedbackVariant, string> = {
   success: 'check-circle',
@@ -38,6 +39,7 @@ export function useFeedback() {
 const MAX_VISIBLE_TOASTS = 3;
 
 export function FeedbackProvider({ children }: { children: React.ReactNode }) {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -105,7 +107,7 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
     <FeedbackContext.Provider value={{ showToast, showCelebration }}>
       {children}
 
-      <View style={[styles.toastHost, { bottom: insets.bottom + 20 }]} pointerEvents="box-none">
+      <View style={[styles.toastHost, { top: insets.top + 8 }]} pointerEvents="box-none">
         {toasts.map((item, index) => (
           <Toast key={item.id} item={item} index={index} onDismiss={dismissToast} />
         ))}
@@ -116,7 +118,7 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   toastHost: {
     position: 'absolute',
     left: 0,

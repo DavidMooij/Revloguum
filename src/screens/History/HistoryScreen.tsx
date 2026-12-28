@@ -21,11 +21,13 @@ import AlertModal from '../components/AlertModal';
 import { haptic } from '../../utils/haptics';
 import { useIsFocused } from '@react-navigation/native';
 import { useServiceTypeLabel } from '../../hooks/useServiceTypeLabel';
+import { useThemedStyles } from '@/theme/readability';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Props = NativeStackScreenProps<RootStackParamList, 'History'>;
 
 export default function HistoryScreen() {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const getLabel = useServiceTypeLabel();
   const route = useRoute<Props['route']>();
@@ -58,7 +60,7 @@ export default function HistoryScreen() {
     [vehicleId, selectedTypeIds, dateRange.from, dateRange.to, searchText]
   );
 
-  const { entries, loading, loadingMore, refresh, loadMore } = useServiceHistory(filter);
+  const { entries, loading, loadingMore, error, refresh, loadMore } = useServiceHistory(filter);
 
   const groups = useMemo(() => groupServiceEntries(entries), [entries]);
 
@@ -103,6 +105,8 @@ export default function HistoryScreen() {
         onSearchText={setSearchText}
         onClear={clearFilters}
       />
+
+      {error && <Text style={styles.errorMessage}>{t('common.unexpectedError')}</Text>}
 
       {loading ? (
         <View style={styles.center}>
@@ -190,7 +194,7 @@ export default function HistoryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg0 },
   header: {
     paddingHorizontal: spacing.lg,
@@ -198,5 +202,6 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.sm
   },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  errorMessage: { color: colors.dangerText, paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
   list: { padding: spacing.lg, paddingBottom: 120 }
 });

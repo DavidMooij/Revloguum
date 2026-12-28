@@ -9,6 +9,7 @@ import { colors } from '../../../theme/colors';
 import { spacing, radius } from '../../../theme/spacing';
 import { typography, typeScale } from '../../../theme/typography';
 import { useServiceTypeLabel } from '../../../hooks/useServiceTypeLabel';
+import { useThemedStyles } from '@/theme/readability';
 
 interface Props {
   serviceTypes: ServiceType[];
@@ -38,6 +39,7 @@ export default function FilterBar({
   onSearchText,
   onClear
 }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const getLabel = useServiceTypeLabel();
   const [expanded, setExpanded] = useState(false);
@@ -129,7 +131,7 @@ export default function FilterBar({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: {
     backgroundColor: colors.bg0,
     borderBottomWidth: StyleSheet.hairlineWidth,

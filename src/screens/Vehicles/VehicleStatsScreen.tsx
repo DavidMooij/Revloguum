@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View, Text, StyleSheet, ScrollView, Dimensions, TouchableOpacity } from 'react-native';
+import { ActivityIndicator, View, Text, StyleSheet, ScrollView, Dimensions, TouchableOpacity } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRoute } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { FontAwesome5 as Icon } from '@expo/vector-icons';
 import type { RootStackParamList } from '../../app/navigation/routes';
@@ -11,33 +11,85 @@ import { typography, typeScale } from '../../theme/typography';
 import { spacing, radius } from '../../theme/spacing';
 import { formatCost } from '../../utils/format';
 import ScreenHeader from '../components/ScreenHeader';
+import EmptyState from '../components/EmptyState';
 import LineChart from './components/charts/LineChart';
 import BarChart from './components/charts/BarChart';
 import DonutChart from './components/charts/DonutChart';
 import TyreAnalysisSection from './components/stats/TyreAnalysisSection';
+import StatsDateRangeSelector from './components/stats/StatsDateRangeSelector';
 import { useVehicleStats } from '../../hooks/useVehicleStats';
 import ExpandedChartModal, { type ExpandedChart } from './components/stats/ExpandedChartModal';
+import { useThemedStyles } from '@/theme/readability';
+import {
+  defaultCustomRange,
+  resolveStatsDateRange,
+  type StatsRangePreset
+} from '../../utils/statsDateRange';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'VehicleStats'>;
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CHART_W = SCREEN_WIDTH - spacing.lg * 4;
+const NAVIGATION_TRANSITION_FALLBACK_MS = 400;
 
 export default function VehicleStatsScreen() {
-  const { t } = useTranslation();
+  const styles = useThemedStyles(baseStyles);
+  const { t, i18n } = useTranslation();
   const insets = useSafeAreaInsets();
   const route = useRoute<Props['route']>();
+  const navigation = useNavigation<Props['navigation']>();
   const { vehicleId } = route.params;
-  const stats = useVehicleStats(vehicleId);
+  const [transitionDone, setTransitionDone] = useState(false);
   const [expandedChart, setExpandedChart] = useState<ExpandedChart>(null);
+  const [rangePreset, setRangePreset] = useState<StatsRangePreset>('all');
+  const [customFromTs, setCustomFromTs] = useState(() => defaultCustomRange().fromTs);
+  const [customToTs, setCustomToTs] = useState(() => defaultCustomRange().toTs);
+  const statsRange = useMemo(
+    () => resolveStatsDateRange(rangePreset, customFromTs, customToTs),
+    [rangePreset, customFromTs, customToTs]
+  );
 
-  if (!stats) return null;
+  useEffect(() => {
+    const unsubscribe = navigation.addListener('transitionEnd', () => setTransitionDone(true));
+    const fallback = setTimeout(() => setTransitionDone(true), NAVIGATION_TRANSITION_FALLBACK_MS);
+    return () => {
+      clearTimeout(fallback);
+      unsubscribe();
+    };
+  }, [navigation]);
+
+  const stats = useVehicleStats(vehicleId, transitionDone, statsRange);
+  const formatChartDate = (ts: number) =>
+    new Date(ts).toLocaleDateString(i18n.language, { day: '2-digit', month: 'short' });
+
+  if (!stats) {
+    return (
+      <View style={[styles.screen, { paddingTop: insets.top }]}>
+        <ScreenHeader title={t('stats.title')} showBack />
+        <View style={styles.loading}>
+          <ActivityIndicator size="large" color={colors.accent} />
+        </View>
+      </View>
+    );
+  }
+
+  if (!stats.hasAnyData) {
+    return (
+      <View style={[styles.screen, { paddingTop: insets.top }]}>
+        <ScreenHeader title={t('stats.title')} showBack />
+        <EmptyState icon="chart-line" title={t('stats.noDataTitle')} subtitle={t('stats.noDataHint')} />
+      </View>
+    );
+  }
 
   const {
     moto,
+    hasRangeData,
     count,
     fuelStats,
-    costPerKm,
+    averageFuelFillUpLiters,
+    operatingCostPerKm,
+    fullCostPerKm,
     costDonutData,
     paymentTypeCostData,
     monthlyPaymentCostBarData,
@@ -54,9 +106,9 @@ export default function VehicleStatsScreen() {
 
   const metrics = [
     {
-      label: t('costs.costPerKm'),
-      value: `CHF ${costPerKm.toFixed(2)}`,
-      icon: 'road'
+      label: t('stats.averageFuelPerRefuel'),
+      value: `${averageFuelFillUpLiters.toFixed(1)} L`,
+      icon: 'gas-pump'
     },
     {
       label: t('costs.lPer100km'),
@@ -115,6 +167,40 @@ export default function VehicleStatsScreen() {
           ))}
         </View>
 
+        <View style={styles.perKmCards}>
+          <View style={styles.perKmCard}>
+            <Text style={styles.perKmLabel}>{t('stats.operatingCostPerKm')}</Text>
+            <Text style={styles.perKmValue} adjustsFontSizeToFit numberOfLines={1} minimumFontScale={0.7}>
+              {operatingCostPerKm == null ? '–' : formatCost(operatingCostPerKm)}
+            </Text>
+          </View>
+          <View style={styles.perKmCard}>
+            <Text style={styles.perKmLabel}>{t('stats.fullCostPerKm')}</Text>
+            {moto.residualValue == null ? (
+              <Text style={styles.perKmUnavailable}>{t('stats.fullCostUnavailableResidual')}</Text>
+            ) : fullCostPerKm == null ? (
+              <Text style={styles.perKmValue}>–</Text>
+            ) : (
+              <Text style={styles.perKmValue} adjustsFontSizeToFit numberOfLines={1} minimumFontScale={0.7}>
+                {formatCost(fullCostPerKm)}
+              </Text>
+            )}
+          </View>
+        </View>
+
+        <StatsDateRangeSelector
+          preset={rangePreset}
+          onPresetChange={setRangePreset}
+          customFromTs={customFromTs}
+          customToTs={customToTs}
+          onCustomFromChange={setCustomFromTs}
+          onCustomToChange={setCustomToTs}
+        />
+
+        {!hasRangeData ? (
+          <EmptyState icon="chart-line" title={t('stats.noDataInPeriod')} subtitle={t('stats.noDataInPeriodHint')} />
+        ) : (
+          <>
         {monthlyFuelCostBarData.some((d) => d.value > 0) && (
           <ChartCard title={t('stats.fuelCostChart')} unit="CHF" onExpand={() => setExpandedChart('monthlyFuel')}>
             <BarChart
@@ -201,17 +287,33 @@ export default function VehicleStatsScreen() {
 
         {priceLineData.length >= 2 && (
           <ChartCard title={t('stats.gasPriceChart')} unit="CHF/L" onExpand={() => setExpandedChart('price')}>
-            <LineChart data={priceLineData} width={CHART_W} height={160} color={colors.accent} formatY={(v) => v.toFixed(2)} />
+            <LineChart
+              data={priceLineData}
+              width={CHART_W}
+              height={160}
+              color={colors.accent}
+              formatY={(v) => v.toFixed(2)}
+              formatX={formatChartDate}
+            />
           </ChartCard>
         )}
 
         {consumptionLineData.length >= 2 && (
           <ChartCard title={t('stats.consumptionChart')} unit="L/100km" onExpand={() => setExpandedChart('consumption')}>
-            <LineChart data={consumptionLineData} width={CHART_W} height={160} color={colors.accentBright} formatY={(v) => v.toFixed(1)} />
+            <LineChart
+              data={consumptionLineData}
+              width={CHART_W}
+              height={160}
+              color={colors.accentBright}
+              formatY={(v) => v.toFixed(1)}
+              formatX={formatChartDate}
+            />
           </ChartCard>
         )}
 
         {tyreData.length >= 1 && <TyreAnalysisSection data={tyreData} />}
+          </>
+        )}
       </ScrollView>
 
       <ExpandedChartModal
@@ -224,12 +326,19 @@ export default function VehicleStatsScreen() {
         yearlyPaymentData={yearlyPaymentCostBarData}
         monthlyTotalData={monthlyTotalCostBarData}
         monthlyKmData={monthlyKmLineData}
+        rangePreset={rangePreset}
+        onRangePresetChange={setRangePreset}
+        customFromTs={customFromTs}
+        customToTs={customToTs}
+        onCustomFromChange={setCustomFromTs}
+        onCustomToChange={setCustomToTs}
       />
     </View>
   );
 }
 
 function ChartCard({ title, unit, children, onExpand }: { title: string; unit?: string; children: React.ReactNode; onExpand: () => void }) {
+  const styles = useThemedStyles(baseStyles);
   return (
     <View style={styles.chartCard}>
       <View style={styles.chartCardHeader}>
@@ -246,8 +355,9 @@ function ChartCard({ title, unit, children, onExpand }: { title: string; unit?: 
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg0 },
+  loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: spacing.lg, paddingBottom: 60, gap: spacing.lg },
   sectionLabel: {
     ...typography.overline
@@ -277,6 +387,21 @@ const styles = StyleSheet.create({
     gap: spacing.md
   },
   metricsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  perKmCards: { flexDirection: 'row', gap: spacing.sm },
+  perKmCard: {
+    flex: 1,
+    minHeight: 84,
+    backgroundColor: colors.bg1,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border1,
+    padding: spacing.md,
+    justifyContent: 'space-between',
+    gap: spacing.sm
+  },
+  perKmLabel: { ...typography.overline, color: colors.text2 },
+  perKmValue: { ...typography.bodyStrong, color: colors.text0 },
+  perKmUnavailable: { fontSize: typeScale.captionLarge, lineHeight: 17, color: colors.text2 },
   metricCard: {
     width: (SCREEN_WIDTH - spacing.lg * 2 - spacing.sm * 2) / 3,
     backgroundColor: colors.bg1,

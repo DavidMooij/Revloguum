@@ -3,6 +3,7 @@ import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, Dimensions } from 'react-native';
 import Svg, { Rect, Text as SvgText, Line, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { typography } from '@/theme/typography';
+import { useThemedStyles } from '@/theme/readability';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -31,9 +32,10 @@ export default function BarChart({
   title,
   showValues = true
 }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const PAD_LEFT = 44;
   const PAD_RIGHT = 8;
-  const PAD_TOP = 12;
+  const PAD_TOP = 20;
   const PAD_BOTTOM = 28;
   const chartW = width - PAD_LEFT - PAD_RIGHT;
   const chartH = height - PAD_TOP - PAD_BOTTOM;
@@ -83,7 +85,7 @@ export default function BarChart({
         {bars.map((b, i) => {
           const barColor = b.color ?? color;
           const barY = PAD_TOP + chartH - Math.max(b.barH, 2);
-          const valueLabelY = Math.max(barY - 4, PAD_TOP + 10);
+          const valueLabelY = barY - 4;
           return (
             <React.Fragment key={i}>
               <Rect x={b.x} y={barY} width={b.barW} height={Math.max(b.barH, 2)} rx={3} fill={barColor} opacity={0.9} />
@@ -103,7 +105,7 @@ export default function BarChart({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   wrapper: { gap: 6 },
   title: { ...typography.caption, letterSpacing: 0.6 }
 });

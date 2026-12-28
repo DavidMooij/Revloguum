@@ -16,10 +16,9 @@ import SettingsRow from '../components/SettingsRow';
 import { useTranslation } from 'react-i18next';
 import i18n from '../../i18n';
 import { useAppStore } from '../../store/appStore';
-import { getDatabase } from '../../data/db/database';
-import { SQLiteVehicleRepo } from '../../data/repositories/SQLiteVehicleRepo';
+
 import { haptic, setHapticsEnabled } from '@/utils/haptics';
-import { readableColor } from '../../theme/readability';
+import { readableColor, useThemedStyles } from '../../theme/readability';
 import { syncNotifications } from '@/notifications/syncNotifications';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -33,19 +32,14 @@ function generateConfirmCode(): string {
   return code;
 }
 
-type ModalState =
-  | { type: 'none' }
-  | { type: 'exportPasswordEntry' }
-  | { type: 'exportReady'; fileUri: string }
-  | { type: 'importPasswordEntry' }
-  | { type: 'deleteConfirm'; code: string }
-  | { type: 'result'; success: boolean; message: string };
+type ModalState = { type: 'none' } | { type: 'deleteConfirm'; code: string } | { type: 'result'; success: boolean; message: string };
 
 export default function SettingsScreen() {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<Nav>();
-  const { exportDatabase, shareExportFile, importDatabase, clearAllData } = useExport();
+  const { clearAllData } = useExport();
   const setVehicles = useAppStore((s) => s.setVehicles);
   const readabilityMode = useAppStore((s) => s.readabilityMode);
   const setReadabilityMode = useAppStore((s) => s.setReadabilityMode);
@@ -54,13 +48,11 @@ export default function SettingsScreen() {
 
   const [lang, setLang] = useState<'en' | 'de'>((i18n.language?.slice(0, 2) as 'en' | 'de') ?? 'en');
   const [modal, setModal] = useState<ModalState>({ type: 'none' });
-  const [keyInput, setKeyInput] = useState('');
   const [deleteInput, setDeleteInput] = useState('');
   const [loading, setLoading] = useState(false);
 
   const close = () => {
     setModal({ type: 'none' });
-    setKeyInput('');
     setDeleteInput('');
   };
 
@@ -75,69 +67,6 @@ export default function SettingsScreen() {
     await i18n.changeLanguage(value);
     await syncNotifications();
     haptic?.light?.();
-  };
-
-  const handleExport = () => setModal({ type: 'exportPasswordEntry' });
-
-  const handleExportWithPassword = async () => {
-    if (!keyInput.trim()) return;
-    setModal({ type: 'none' });
-    setKeyInput('');
-    setLoading(true);
-    await new Promise((r) => setTimeout(r, 50));
-    const result = await exportDatabase(keyInput.trim());
-    setLoading(false);
-    if (result.success) {
-      setModal({ type: 'exportReady', fileUri: result.fileUri });
-    } else {
-      setModal({
-        type: 'result',
-        success: false,
-        message: result.error ?? t('settings.exportFailed')
-      });
-    }
-  };
-
-  const handleShareExportFile = async (fileUri: string) => {
-    const result = await shareExportFile(fileUri);
-    close();
-    if (!result.success) {
-      setModal({
-        type: 'result',
-        success: false,
-        message: result.error ?? t('settings.exportFailed')
-      });
-    }
-  };
-
-  const handleImport = async () => {
-    if (!keyInput.trim()) return;
-    setModal({ type: 'none' });
-    setKeyInput('');
-    setLoading(true);
-    await new Promise((r) => setTimeout(r, 50));
-    const result = await importDatabase(keyInput.trim());
-    setLoading(false);
-    if (result.success) {
-      try {
-        const db = await getDatabase();
-        const all = await new SQLiteVehicleRepo(db).getAll();
-        setVehicles(all);
-      } catch {}
-      setModal({
-        type: 'result',
-        success: true,
-        message: t('settings.dataRestored')
-      });
-    } else if (result.error !== 'Cancelled') {
-      setModal({
-        type: 'result',
-        success: false,
-        message: result.error ?? t('settings.importFailed')
-      });
-    } else {
-      close();
-    }
   };
 
   const handleDeleteAll = async () => {
@@ -197,13 +126,11 @@ export default function SettingsScreen() {
             onPress={() => navigation.navigate('ExportPdf')}
           />
           <Divider />
-          <SettingsRow icon="file-export" label={t('settings.exportData')} sublabel={t('settings.exportDataHint')} onPress={handleExport} />
-          <Divider />
           <SettingsRow
-            icon="file-import"
-            label={t('settings.importData')}
-            sublabel={t('settings.importDataHint')}
-            onPress={() => setModal({ type: 'importPasswordEntry' })}
+            icon="exchange-alt"
+            label={t('backup.title')}
+            sublabel={t('backup.subtitle')}
+            onPress={() => navigation.navigate('BackupSettings')}
           />
         </View>
 
@@ -247,6 +174,13 @@ export default function SettingsScreen() {
             label={t('settings.notifications')}
             sublabel={t('settings.notificationsHint')}
             onPress={() => navigation.navigate('NotificationSettings')}
+          />
+          <Divider />
+          <SettingsRow
+            icon="gas-pump"
+            label={t('settings.fuel')}
+            sublabel={t('settings.fuelHint')}
+            onPress={() => navigation.navigate('FuelSettings')}
           />
           <Divider />
           <SettingsRow
@@ -335,6 +269,7 @@ export default function SettingsScreen() {
 
         <View style={{ height: spacing.xl }} />
       </ScrollView>
+
       <AlertModal
         visible={aboutVisible}
         onClose={() => setAboutVisible(false)}
@@ -344,96 +279,6 @@ export default function SettingsScreen() {
         message={t('settings.aboutMessage')}
         actions={[{ label: t('common.ok'), variant: 'primary', onPress: () => {} }]}
       />
-      {modal.type === 'exportPasswordEntry' && (
-        <AlertModal
-          visible
-          onClose={close}
-          icon="lock"
-          iconColor={colors.accentText}
-          title={t('settings.exportPasswordTitle')}
-          message={t('settings.exportPasswordMessage')}
-          actions={[
-            {
-              label: t('common.cancel'),
-              variant: 'secondary',
-              onPress: close,
-              disabled: loading
-            },
-            {
-              label: t('settings.exportEncryptBtn'),
-              variant: 'primary',
-              onPress: handleExportWithPassword,
-              disabled: loading
-            }
-          ]}
-        >
-          <TextInput
-            style={styles.keyInput}
-            value={keyInput}
-            onChangeText={setKeyInput}
-            placeholder={t('settings.passwordPlaceholder')}
-            placeholderTextColor={readableColor('text2', readabilityMode)}
-            autoCapitalize="none"
-            autoCorrect={false}
-            secureTextEntry
-            editable={!loading}
-          />
-        </AlertModal>
-      )}
-      {modal.type === 'exportReady' && (
-        <AlertModal
-          visible
-          title={t('settings.exportReadyTitle')}
-          onClose={close}
-          icon="check-circle"
-          iconColor={colors.successText}
-          message={t('settings.exportReadyMessage')}
-          actions={[
-            { label: t('common.cancel'), variant: 'secondary', onPress: close },
-            {
-              label: t('settings.exportSaveFile'),
-              variant: 'primary',
-              onPress: () => handleShareExportFile(modal.fileUri)
-            }
-          ]}
-        />
-      )}
-      {modal.type === 'importPasswordEntry' && (
-        <AlertModal
-          visible
-          onClose={close}
-          icon="file-import"
-          iconColor={colors.accentText}
-          title={t('settings.importPasswordTitle')}
-          message={t('settings.importPasswordMessage')}
-          actions={[
-            {
-              label: t('common.cancel'),
-              variant: 'secondary',
-              onPress: close,
-              disabled: loading
-            },
-            {
-              label: t('settings.importAction'),
-              variant: 'primary',
-              onPress: handleImport,
-              disabled: loading
-            }
-          ]}
-        >
-          <TextInput
-            style={styles.keyInput}
-            value={keyInput}
-            onChangeText={setKeyInput}
-            placeholder={t('settings.passwordPlaceholder')}
-            placeholderTextColor={readableColor('text2', readabilityMode)}
-            autoCapitalize="none"
-            autoCorrect={false}
-            secureTextEntry
-            editable={!loading}
-          />
-        </AlertModal>
-      )}
       {modal.type === 'deleteConfirm' && (
         <AlertModal
           visible
@@ -491,7 +336,7 @@ export default function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg0 },
   header: {
     paddingHorizontal: spacing.lg,
@@ -604,10 +449,10 @@ const styles = StyleSheet.create({
     width: '90%'
   },
   deleteCode: {
-    fontSize: typeScale.titleMedium,
+    fontSize: typeScale.bodyLarge,
     fontFamily: 'monospace',
     color: colors.dangerText,
     fontWeight: '700',
-    letterSpacing: 3
+    letterSpacing: 1
   }
 });

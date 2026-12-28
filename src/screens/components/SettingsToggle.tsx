@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { colors } from '../../theme/colors';
-import { readableColor, readableSize } from '../../theme/readability';
+import { readableColor, readableSize, useThemedStyles } from '../../theme/readability';
 import { spacing, radius } from '../../theme/spacing';
 import { typeScale } from '../../theme/typography';
 import { useAppStore } from '../../store/appStore';
@@ -19,6 +19,7 @@ interface Props<T extends string> {
 }
 
 export function SettingsToggle<T extends string>({ options, value, onChange, fullWidth }: Props<T>) {
+  const styles = useThemedStyles(baseStyles);
   const readabilityMode = useAppStore((s) => s.readabilityMode);
 
   return (
@@ -56,7 +57,7 @@ export function SettingsToggle<T extends string>({ options, value, onChange, ful
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     backgroundColor: colors.bg3,

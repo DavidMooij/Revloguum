@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, StyleSheet, TextInputProps, ViewStyle } from 'react-native';
 import { colors } from '../../theme/colors';
-import { readableColor, readableLineHeight, readableSize } from '../../theme/readability';
+import { readableColor, readableLineHeight, readableSize, useThemedStyles } from '../../theme/readability';
 import { spacing, radius } from '../../theme/spacing';
 import { typography, typeScale } from '../../theme/typography';
 import { useAppStore } from '../../store/appStore';
@@ -14,6 +14,7 @@ interface Props extends TextInputProps {
 }
 
 export default function TextInputField({ label, error, containerStyle, suffix, ...rest }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const [focused, setFocused] = useState(false);
   const isMultiline = !!rest.multiline;
   const readabilityMode = useAppStore((s) => s.readabilityMode);
@@ -97,7 +98,7 @@ export default function TextInputField({ label, error, containerStyle, suffix, .
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: { gap: 6 },
   label: { color: colors.text1 },
   inputRow: {

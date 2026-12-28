@@ -21,6 +21,7 @@ import PrimaryButton from '../components/PrimaryButton';
 import ScreenHeader from '../components/ScreenHeader';
 import { useFeedback } from '../components/feedback/Feedbackprovider';
 import PaymentIntervalConfig, { type PaymentIntervalDraft } from './components/stats/PaymentIntervalConfig';
+import { useThemedStyles } from '@/theme/readability';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'VehiclePaymentIntervals'>;
 
@@ -36,6 +37,7 @@ function intervalsAreValid(intervals: PaymentIntervalDraft[]): boolean {
 }
 
 export default function VehiclePaymentIntervalsScreen() {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const route = useRoute<Props['route']>();
@@ -102,8 +104,8 @@ export default function VehiclePaymentIntervalsScreen() {
       await syncNotifications();
       setInitialIntervals(cloneIntervals(intervals));
       showToast({ titleKey: 'toast.vehicleUpdated', variant: 'success' });
-    } catch (cause) {
-      setError((cause as Error).message);
+    } catch {
+      setError(t('common.unexpectedError'));
     } finally {
       setSaving(false);
     }
@@ -174,7 +176,7 @@ export default function VehiclePaymentIntervalsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg0 },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: spacing.lg, gap: spacing.lg },

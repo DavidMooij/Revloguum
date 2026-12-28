@@ -1,6 +1,9 @@
 import type { CostCategory, IntervalType, VehicleCost } from '@/domain/entities/VehicleCost';
+import { MS_PER_DAY } from '../constants';
 
-const DAY_MS = 86400000;
+const DAYS_PER_MONTH = 30;
+const DAYS_PER_YEAR = 365;
+export const DEFAULT_PAYMENT_HORIZON_DAYS = 3650;
 const MAX_OCCURRENCES = 10000;
 
 export interface PaymentDueOccurrence {
@@ -31,8 +34,8 @@ function isPaymentInterval(entry: VehicleCost): boolean {
 }
 
 function paymentIntervalDays(interval: Pick<VehicleCost, 'intervalType' | 'intervalDays'>): number | null {
-  if (interval.intervalType === 'monthly') return 30;
-  if (interval.intervalType === 'yearly') return 365;
+  if (interval.intervalType === 'monthly') return DAYS_PER_MONTH;
+  if (interval.intervalType === 'yearly') return DAYS_PER_YEAR;
   if (interval.intervalType === 'custom') {
     if (interval.intervalDays == null) return null;
     return Math.max(1, Math.floor(interval.intervalDays));
@@ -57,12 +60,12 @@ function nextDueTsFromStep(interval: VehicleCost, step: number): number {
   const startTs = interval.dateTs;
 
   if (interval.intervalType === 'monthly') {
-    return startTs + step * 30 * DAY_MS;
+    return startTs + step * DAYS_PER_MONTH * MS_PER_DAY;
   }
 
   if (interval.intervalType === 'custom') {
     const days = paymentIntervalDays(interval) ?? 1;
-    return startTs + step * days * DAY_MS;
+    return startTs + step * days * MS_PER_DAY;
   }
 
   const date = new Date(startTs);
@@ -72,7 +75,7 @@ function nextDueTsFromStep(interval: VehicleCost, step: number): number {
 
 function buildOccurrence(interval: VehicleCost, dueTs: number, nowTs: number): PaymentDueOccurrence {
   const intervalDays = paymentIntervalDays(interval) ?? 1;
-  const overdueRaw = (nowTs - dueTs) / DAY_MS;
+  const overdueRaw = (nowTs - dueTs) / MS_PER_DAY;
 
   if (dueTs < nowTs) {
     return {
@@ -97,7 +100,7 @@ function buildOccurrence(interval: VehicleCost, dueTs: number, nowTs: number): P
     intervalType: interval.intervalType as Exclude<IntervalType, null>,
     intervalDays,
     dueTs,
-    daysUntilDue: Math.max(0, Math.ceil((dueTs - nowTs) / DAY_MS)),
+    daysUntilDue: Math.max(0, Math.ceil((dueTs - nowTs) / MS_PER_DAY)),
     daysOverdue: null,
     interval
   };
@@ -134,7 +137,7 @@ export function computePaymentDueOccurrences(input: {
   horizonEndTs?: number;
 }): PaymentDueOccurrences {
   const nowTs = input.nowTs ?? Date.now();
-  const horizonEndTs = input.horizonEndTs ?? nowTs + 3650 * DAY_MS;
+  const horizonEndTs = input.horizonEndTs ?? nowTs + DEFAULT_PAYMENT_HORIZON_DAYS * MS_PER_DAY;
   const paidKeySet = buildPaidDueKeySet(input.historyEntries);
 
   const overdue: PaymentDueOccurrence[] = [];
@@ -188,7 +191,10 @@ export function pickBestUnpaidDueForPayment(input: {
   const intervalDays = paymentIntervalDays(input.interval);
   if (intervalDays == null) return null;
 
-  const horizonEndTs = Math.max(nowTs + 3650 * DAY_MS, input.paymentDateTs + 3650 * DAY_MS);
+  const horizonEndTs = Math.max(
+    nowTs + DEFAULT_PAYMENT_HORIZON_DAYS * MS_PER_DAY,
+    input.paymentDateTs + DEFAULT_PAYMENT_HORIZON_DAYS * MS_PER_DAY
+  );
 
   const due = computePaymentDueSummary({
     intervals: [input.interval],
@@ -201,8 +207,8 @@ export function pickBestUnpaidDueForPayment(input: {
 
   if (!candidates.length) return null;
 
-  const toleranceDays = Math.max(30, intervalDays * 2);
-  const toleranceMs = toleranceDays * DAY_MS;
+  const toleranceDays = Math.max(DAYS_PER_MONTH, intervalDays * 2);
+  const toleranceMs = toleranceDays * MS_PER_DAY;
 
   candidates.sort((a, b) => {
     const da = Math.abs(a.dueTs - input.paymentDateTs);

@@ -14,13 +14,18 @@ import ManagePaymentTypesScreen from '../../screens/Settings/ManagePaymentTypesS
 import ImageViewerScreen from '@/screens/History/ImageViewerScreen';
 import VehicleHistoryScreen from '@/screens/Vehicles/VehicleHistoryScreen';
 import VehicleFuelHistoryScreen from '@/screens/Vehicles/VehicleFuelHistoryScreen';
+import KmUpdatesScreen from '@/screens/KmUpdates/KmUpdatesScreen';
 import VehicleStatsScreen from '@/screens/Vehicles/VehicleStatsScreen';
+import TimelineScreen from '@/screens/Timeline/TimelineScreen';
 import VehicleScreen from '@/screens/Vehicles/VehicleScreen';
 import AddVehicleScreen from '@/screens/Vehicles/AddVehicleScreen';
 import VehicleDetailScreen from '@/screens/Vehicles/VehicleDetailScreen';
 import VehicleCostsScreen from '@/screens/Vehicles/VehicleCostsScreen';
 import ExportPdfScreen from '@/screens/Settings/ExportPdfScreen';
 import NotificationSettingsScreen from '@/screens/Settings/NotificationSettingsScreen';
+import FuelSettingsScreen from '@/screens/Settings/FuelSettingsScreen';
+import BackupSettingsScreen from '@/screens/Settings/BackupSettingsScreen';
+import OpenFuelReceiptsScreen from '@/screens/Fuel/OpenFuelReceiptsScreen';
 import VehicleManagementScreen from '@/screens/Vehicles/VehicleManagementScreen';
 import VehicleServiceIntervalsScreen from '@/screens/Vehicles/VehicleServiceIntervalsScreen';
 import VehiclePaymentIntervalsScreen from '@/screens/Vehicles/VehiclePaymentIntervalsScreen';
@@ -99,9 +104,14 @@ export default function RootNavigator() {
       <Stack.Screen name="VehicleCosts" component={VehicleCostsScreen} />
       <Stack.Screen name="VehicleHistory" component={VehicleHistoryScreen} />
       <Stack.Screen name="VehicleFuelHistory" component={VehicleFuelHistoryScreen} />
+      <Stack.Screen name="KmUpdates" component={KmUpdatesScreen} />
       <Stack.Screen name="VehicleStats" component={VehicleStatsScreen} />
+      <Stack.Screen name="Timeline" component={TimelineScreen} />
       <Stack.Screen name="ExportPdf" component={ExportPdfScreen} />
       <Stack.Screen name="NotificationSettings" component={NotificationSettingsScreen} />
+      <Stack.Screen name="FuelSettings" component={FuelSettingsScreen} />
+      <Stack.Screen name="BackupSettings" component={BackupSettingsScreen} />
+      <Stack.Screen name="OpenFuelReceipts" component={OpenFuelReceiptsScreen} />
     </Stack.Navigator>
   );
 }

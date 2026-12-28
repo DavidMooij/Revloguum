@@ -9,11 +9,13 @@ import { spacing, radius } from '../../theme/spacing';
 import { usePaymentTypes } from '../../hooks/usePaymentTypes';
 import { usePaymentTypeLabel } from '../../hooks/usePaymentTypeLabel';
 import type { PaymentType } from '../../domain/entities/PaymentType';
+import { PaymentTypeInUseError } from '../../domain/repositories/IPaymentTypeRepo';
 import ScreenHeader from '../components/ScreenHeader';
 import PrimaryButton from '../components/PrimaryButton';
 import Divider from '../components/Divider';
 import AlertModal from '../components/AlertModal';
 import { haptic } from '@/utils/haptics';
+import { useThemedStyles } from '@/theme/readability';
 
 const ICON_OPTIONS = [
   'receipt',
@@ -51,6 +53,7 @@ const ICON_OPTIONS = [
 ];
 
 export default function ManagePaymentTypesScreen() {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { paymentTypes, addPaymentType, updatePaymentType, deletePaymentType } = usePaymentTypes();
@@ -98,9 +101,9 @@ export default function ManagePaymentTypesScreen() {
       }
       haptic.success();
       setModalVisible(false);
-    } catch (e) {
+    } catch {
       haptic.error();
-      setErrorAlert((e as Error).message);
+      setErrorAlert(t('common.unexpectedError'));
     } finally {
       setSaving(false);
     }
@@ -212,7 +215,15 @@ export default function ManagePaymentTypesScreen() {
             label: t('common.delete'),
             variant: 'danger',
             onPress: async () => {
-              if (deleteTarget) await deletePaymentType(deleteTarget.id);
+              if (!deleteTarget) return;
+              try {
+                await deletePaymentType(deleteTarget.id);
+                setDeleteTarget(null);
+              } catch (error) {
+                setDeleteTarget(null);
+                haptic.error();
+                setErrorAlert(error instanceof PaymentTypeInUseError ? t('paymentTypes.inUse') : t('common.unexpectedError'));
+              }
             }
           }
         ]}
@@ -231,7 +242,7 @@ export default function ManagePaymentTypesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg0 },
   scroll: { padding: spacing.lg, paddingBottom: 60 },
   sectionLabel: { marginBottom: spacing.md },

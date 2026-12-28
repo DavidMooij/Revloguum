@@ -4,6 +4,7 @@ import { FontAwesome5 as Icon } from '@expo/vector-icons';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
+import { useThemedStyles } from '@/theme/readability';
 
 interface Props {
   icon: string;
@@ -12,6 +13,7 @@ interface Props {
 }
 
 export default function EmptyState({ icon, title, subtitle }: Props) {
+  const styles = useThemedStyles(baseStyles);
   return (
     <View style={styles.container}>
       <View style={styles.iconWrap}>
@@ -23,7 +25,7 @@ export default function EmptyState({ icon, title, subtitle }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: {
     flex: 1,
     alignItems: 'center',

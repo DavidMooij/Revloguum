@@ -4,8 +4,10 @@ import { useTranslation } from 'react-i18next';
 import { View, Text, StyleSheet, Dimensions } from 'react-native';
 import { typography, typeScale } from '@/theme/typography';
 import Svg, { Path, Circle, Line, Text as SvgText, Defs, LinearGradient, Stop, ClipPath, Rect, G } from 'react-native-svg';
+import { useThemedStyles } from '@/theme/readability';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const MAX_POINT_DOTS = 30;
 
 export interface LineChartPoint {
   x: number;
@@ -40,6 +42,7 @@ export default function LineChart({
   showDots = true,
   showGrid = true
 }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const PAD_LEFT = 50;
   const PAD_RIGHT = 12;
@@ -104,8 +107,9 @@ export default function LineChart({
     value: minY + (maxY - minY) * t
   }));
 
-  const labelIndices = [0, Math.floor((points.length - 1) / 2), points.length - 1].filter((v, i, a) => a.indexOf(v) === i); // deduplicate
+  const labelIndices = [0, Math.floor((points.length - 1) / 2), points.length - 1].filter((v, i, a) => a.indexOf(v) === i);
   const labelPoints = labelIndices.map((i) => points[i]).filter(Boolean);
+  const showPointDots = showDots && points.length <= MAX_POINT_DOTS;
   const getLabelX = (p: (typeof points)[0], idx: number, total: number) => {
     if (idx === 0) return Math.max(p.svgX, PAD_LEFT + 2);
     if (idx === total - 1) return Math.min(p.svgX, width - PAD_RIGHT - 2);
@@ -153,7 +157,7 @@ export default function LineChart({
           <G clipPath={`url(#${clipId})`}>
             <Path d={areaD} fill={`url(#${gradId})`} />
             <Path d={pathD} stroke={color} strokeWidth={2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-            {showDots && points.map((p, i) => <Circle key={i} cx={p.svgX} cy={p.svgY} r={3} fill={color} />)}
+            {showPointDots && points.map((p, i) => <Circle key={i} cx={p.svgX} cy={p.svgY} r={3} fill={color} />)}
           </G>
 
           {labelPoints.map((p, i) => {
@@ -171,7 +175,7 @@ export default function LineChart({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   wrapper: { gap: 6 },
   title: {
     ...typography.caption,

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -7,9 +7,8 @@ import {
   Modal,
   TextInput,
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
+  Animated,
+  Keyboard,
   ScrollView
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -22,6 +21,9 @@ import type { PaymentType } from '@/domain/entities/PaymentType';
 import { haptic } from '@/utils/haptics';
 import DatePickerField from '../../../AddEntry/components/DatePickerField';
 import { usePaymentTypeLabel } from '@/hooks/usePaymentTypeLabel';
+import PhotoAttachmentsField from '../../../components/PhotoAttachmentsField';
+import ModalDragHandle from '../../../components/ModalDragHandle';
+import { useThemedStyles } from '@/theme/readability';
 
 interface CostFormValue {
   category: CostCategory;
@@ -29,6 +31,7 @@ interface CostFormValue {
   dateTs: number;
   notes: string | null;
   paymentIntervalId: string | null;
+  imagePaths: string[];
 }
 
 interface Props {
@@ -58,6 +61,7 @@ export default function CostEditModal({
   onClose,
   onSubmit
 }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const getPaymentTypeLabel = usePaymentTypeLabel();
   const paymentTypeById = new Map(paymentTypes.map((pt) => [pt.id, pt]));
@@ -67,6 +71,30 @@ export default function CostEditModal({
   const [dateTs, setDateTs] = useState(Date.now());
   const [notes, setNotes] = useState('');
   const [paymentIntervalId, setPaymentIntervalId] = useState<string | null>(null);
+  const [images, setImages] = useState<string[]>([]);
+  const sheetBottomOffset = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const showSubscription = Keyboard.addListener('keyboardDidShow', (event) => {
+      Animated.timing(sheetBottomOffset, {
+        toValue: event.endCoordinates.height,
+        duration: event.duration ?? 250,
+        useNativeDriver: false
+      }).start();
+    });
+    const hideSubscription = Keyboard.addListener('keyboardDidHide', (event) => {
+      Animated.timing(sheetBottomOffset, {
+        toValue: 0,
+        duration: event.duration ?? 250,
+        useNativeDriver: false
+      }).start();
+    });
+
+    return () => {
+      showSubscription.remove();
+      hideSubscription.remove();
+    };
+  }, [sheetBottomOffset]);
 
   useEffect(() => {
     if (!visible) return;
@@ -76,6 +104,7 @@ export default function CostEditModal({
       setDateTs(editingCost.dateTs);
       setNotes(editingCost.notes ?? '');
       setPaymentIntervalId(editingCost.paymentIntervalId ?? null);
+      setImages(editingCost.imagePaths ?? []);
       return;
     }
     setCategory(defaultCategory);
@@ -83,6 +112,7 @@ export default function CostEditModal({
     setDateTs(Date.now());
     setNotes('');
     setPaymentIntervalId(null);
+    setImages([]);
   }, [visible, editingCost, defaultCategory]);
 
   useEffect(() => {
@@ -94,6 +124,7 @@ export default function CostEditModal({
   }, [paymentIntervalId, paymentIntervals]);
 
   const submit = async () => {
+    if (saving) return;
     const amt = parseFloat(amount);
     if (isNaN(amt) || amt <= 0) {
       haptic.error();
@@ -106,7 +137,8 @@ export default function CostEditModal({
       amount: amt,
       dateTs,
       notes: notes.trim() || null,
-      paymentIntervalId
+      paymentIntervalId,
+      imagePaths: images
     });
   };
 
@@ -114,13 +146,19 @@ export default function CostEditModal({
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={0}>
-        <Pressable style={styles.overlay} onPress={onClose}>
-          <Pressable onPress={(e) => e.stopPropagation()}>
-            <View style={[styles.sheet, { paddingBottom: insetsBottom + spacing.xl }]}>
-              <View style={styles.handle} />
-              <Text style={styles.sheetTitle}>{editingCost ? t('costs.editCosts') : t('costs.addCosts')}</Text>
+      <View style={styles.overlay}>
+        <TouchableOpacity style={StyleSheet.absoluteFill} onPress={onClose} activeOpacity={1} />
+        <View style={styles.keyboardArea} pointerEvents="box-none">
+          <Animated.View style={[styles.sheet, { paddingBottom: insetsBottom + spacing.xl, marginBottom: sheetBottomOffset }]}>
+            <ModalDragHandle onClose={onClose} style={styles.handle} />
+            <Text style={styles.sheetTitle}>{editingCost ? t('costs.editCosts') : t('costs.addCosts')}</Text>
 
+            <ScrollView
+              style={styles.formScroll}
+              contentContainerStyle={styles.formContent}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
               <Text style={styles.fieldLabel}>{t('costs.categoryLabel')}</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
                 <View style={styles.chipRow}>
@@ -149,6 +187,9 @@ export default function CostEditModal({
                     onPress={() => setPaymentIntervalId(null)}
                   >
                     <Text style={[styles.linkChipText, paymentIntervalId === null && styles.linkChipTextActive]}>{t('costs.once')}</Text>
+                    <Text style={[styles.linkChipSub, paymentIntervalId === null && styles.linkChipSubActive]}>
+                      {t('costs.onceHint')}
+                    </Text>
                   </TouchableOpacity>
 
                   {paymentIntervals.map((interval) => {
@@ -197,6 +238,7 @@ export default function CostEditModal({
                 </View>
               </View>
 
+              <PhotoAttachmentsField label={t('costs.photos')} images={images} onChange={setImages} />
               <Text style={styles.fieldLabel}>{t('costs.notesLabel')}</Text>
               <TextInput
                 style={[styles.input, styles.notesInput]}
@@ -207,23 +249,23 @@ export default function CostEditModal({
                 multiline
                 numberOfLines={2}
               />
+            </ScrollView>
 
-              <View style={styles.actions}>
-                <TouchableOpacity style={styles.cancelBtn} onPress={onClose}>
-                  <Text style={styles.cancelText}>{t('common.cancel')}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.saveBtn} onPress={submit}>
-                  {saving ? (
-                    <ActivityIndicator color={colors.white} size="small" />
-                  ) : (
-                    <Text style={styles.saveBtnText}>{editingCost ? t('costs.save') : t('costs.addBtn')}</Text>
-                  )}
-                </TouchableOpacity>
-              </View>
+            <View style={styles.actions}>
+              <TouchableOpacity style={styles.cancelBtn} onPress={onClose}>
+                <Text style={styles.cancelText}>{t('common.cancel')}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.saveBtn} onPress={submit} disabled={saving}>
+                {saving ? (
+                  <ActivityIndicator color={colors.white} size="small" />
+                ) : (
+                  <Text style={styles.saveBtnText}>{editingCost ? t('costs.save') : t('costs.addBtn')}</Text>
+                )}
+              </TouchableOpacity>
             </View>
-          </Pressable>
-        </Pressable>
-      </KeyboardAvoidingView>
+          </Animated.View>
+        </View>
+      </View>
     </Modal>
   );
 }
@@ -232,23 +274,25 @@ function formatAmount(amount: number): string {
   return `CHF ${amount.toFixed(2)}`;
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   overlay: {
     flex: 1,
     justifyContent: 'flex-end',
     backgroundColor: 'rgba(0,0,0,0.6)'
   },
+  keyboardArea: { flex: 1, justifyContent: 'flex-end' },
   sheet: {
+    maxHeight: '85%',
+    flexShrink: 1,
     backgroundColor: colors.bg1,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     padding: spacing.lg,
     gap: spacing.sm
   },
+  formScroll: { flexShrink: 1 },
+  formContent: { gap: spacing.sm, paddingBottom: spacing.sm },
   handle: {
-    width: 36,
-    height: 4,
-    borderRadius: 2,
     backgroundColor: colors.border2,
     alignSelf: 'center',
     marginBottom: spacing.sm
@@ -289,29 +333,31 @@ const styles = StyleSheet.create({
   linkChip: {
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    borderRadius: radius.sm,
+    borderRadius: radius.lg,
     backgroundColor: colors.bg3,
     borderWidth: 1,
     borderColor: colors.border1,
-    alignItems: 'flex-start'
+    alignItems: 'flex-start',
+    justifyContent: 'center',
+    minHeight: 52
   },
   linkChipActive: {
-    backgroundColor: colors.accentMuted,
-    borderColor: colors.accent
+    backgroundColor: colors.accent,
+    borderColor: colors.accentDark
   },
   linkChipText: {
     fontSize: typeScale.bodySmall,
     fontWeight: '600',
     color: colors.text1
   },
-  linkChipTextActive: { color: colors.accentText },
+  linkChipTextActive: { color: colors.white },
   linkChipSub: {
     marginTop: 2,
     fontSize: typeScale.overline,
     color: colors.text2
   },
   linkChipSubActive: {
-    color: colors.accentText
+    color: colors.white
   },
   formRow: { flexDirection: 'row', gap: spacing.md, marginBottom: spacing.xs },
   formCol: { flex: 1 },

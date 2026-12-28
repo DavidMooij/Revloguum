@@ -17,10 +17,12 @@ import { radius, spacing } from '@/theme/spacing';
 import { colors } from '@/theme/colors';
 import { typography, typeScale } from '@/theme/typography';
 import { FontAwesome5 as Icon } from '@expo/vector-icons';
+import { useThemedStyles } from '@/theme/readability';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 export default function ExportPdfScreen() {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<Nav>();
@@ -31,10 +33,11 @@ export default function ExportPdfScreen() {
   const [includeService, setIncludeService] = useState(true);
   const [includeFuel, setIncludeFuel] = useState(true);
   const [includeCosts, setIncludeCosts] = useState(true);
-  const [includePhotos, setIncludePhotos] = useState(false);
+  const [includeImages, setIncludeImages] = useState(true);
+  const [includeVehiclePhoto, setIncludeVehiclePhoto] = useState(true);
   const [includeDocuments, setIncludeDocuments] = useState(true);
-  const [includeDocumentImages, setIncludeDocumentImages] = useState(false);
   const [includeCostValues, setIncludeCostValues] = useState(true);
+  const [includeVehicleValues, setIncludeVehicleValues] = useState(true);
   const [includeNotes, setIncludeNotes] = useState(true);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -50,10 +53,11 @@ export default function ExportPdfScreen() {
       includeService,
       includeFuel,
       includeCosts,
-      includePhotos,
+      includeImages,
+      includeVehiclePhoto,
       includeDocuments,
-      includeDocumentImages,
       includeCostValues,
+      includeVehicleValues,
       includeNotes
     };
     const result = await generatePdf(options);
@@ -105,20 +109,26 @@ export default function ExportPdfScreen() {
           <OptionRow icon="tools" label={t('history.title')} value={includeService} onChange={setIncludeService} />
           <OptionRow icon="gas-pump" label={t('vehicles.fuel')} value={includeFuel} onChange={setIncludeFuel} />
           <OptionRow icon="receipt" label={t('payments.historyTitle')} value={includeCosts} onChange={setIncludeCosts} />
-          <OptionRow icon="images" label={t('addEntry.photos')} value={includePhotos} onChange={setIncludePhotos} />
           <OptionRow icon="file-alt" label={t('documents.pdfInclude')} value={includeDocuments} onChange={setIncludeDocuments} />
-          <OptionRow
-            icon="file-image"
-            label={t('documents.pdfIncludePages')}
-            value={includeDocumentImages}
-            onChange={setIncludeDocumentImages}
-            disabled={!includeDocuments}
-          />
         </View>
 
         <Text style={styles.sectionLabel}>{t('settings.pdfDetails')}</Text>
         <View style={styles.section}>
+          <OptionRow icon="images" label={t('settings.pdfIncludeImages')} value={includeImages} onChange={setIncludeImages} />
+          <OptionRow
+            icon="image"
+            label={t('settings.pdfIncludeVehiclePhoto')}
+            value={includeVehiclePhoto}
+            onChange={setIncludeVehiclePhoto}
+          />
           <OptionRow icon="euro-sign" label={t('settings.pdfIncludeCosts')} value={includeCostValues} onChange={setIncludeCostValues} />
+          <OptionRow
+            icon="coins"
+            label={t('settings.pdfIncludeVehicleValues')}
+            value={includeVehicleValues}
+            onChange={setIncludeVehicleValues}
+            disabled={!includeCosts || !includeCostValues}
+          />
           <OptionRow icon="align-left" label={t('settings.pdfIncludeNotes')} value={includeNotes} onChange={setIncludeNotes} />
         </View>
 
@@ -155,6 +165,7 @@ function OptionRow({
   onChange: (v: boolean) => void;
   disabled?: boolean;
 }) {
+  const styles = useThemedStyles(baseStyles);
   return (
     <View style={[styles.optionRow, disabled && styles.optionDisabled]}>
       <View style={styles.optionIcon}>
@@ -172,7 +183,7 @@ function OptionRow({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg0 },
   scroll: { padding: spacing.lg, paddingBottom: 40, gap: spacing.sm },
   sectionLabel: {

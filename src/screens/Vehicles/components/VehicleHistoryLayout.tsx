@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../../../theme/colors';
 import FAB from '../../components/FAB';
 import ScreenHeader from '../../components/ScreenHeader';
+import { useThemedStyles } from '@/theme/readability';
 
 interface Props {
   title: string;
@@ -13,6 +14,7 @@ interface Props {
 }
 
 export default function VehicleHistoryLayout({ title, onAdd, children, showAdd = true }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const insets = useSafeAreaInsets();
 
   return (
@@ -24,6 +26,6 @@ export default function VehicleHistoryLayout({ title, onAdd, children, showAdd =
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg0 }
 });

@@ -11,16 +11,17 @@ import { formatCost } from '../../../../utils/format';
 import { formatDate } from '../../../../utils/date';
 import { haptic } from '@/utils/haptics';
 import { usePaymentTypeLabel } from '@/hooks/usePaymentTypeLabel';
+import { useThemedStyles } from '@/theme/readability';
 
 interface Props {
   entries: VehicleCost[];
   paymentTypes: PaymentType[];
   onEdit: (cost: VehicleCost) => void;
   onDeleteRequest: (costId: string) => void;
-  onDocuments: (cost: VehicleCost) => void;
 }
 
-export default function CostGroupsList({ entries, paymentTypes, onEdit, onDeleteRequest, onDocuments }: Props) {
+export default function CostGroupsList({ entries, paymentTypes, onEdit, onDeleteRequest }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const getPaymentTypeLabel = usePaymentTypeLabel();
   const paymentTypeById = new Map(paymentTypes.map((pt) => [pt.id, pt]));
@@ -75,9 +76,6 @@ export default function CostGroupsList({ entries, paymentTypes, onEdit, onDelete
                 </Text>
               </View>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.documentButton} onPress={() => onDocuments(item)} hitSlop={8}>
-              <Icon name="file-alt" size={13} color={colors.accent} />
-            </TouchableOpacity>
           </View>
         );
       })}
@@ -85,7 +83,7 @@ export default function CostGroupsList({ entries, paymentTypes, onEdit, onDelete
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   scroll: { padding: spacing.lg, paddingBottom: 60, gap: spacing.sm },
   costRow: {
     flexDirection: 'row',
@@ -142,13 +140,5 @@ const styles = StyleSheet.create({
     fontSize: typeScale.bodyLarge,
     fontWeight: '800',
     color: colors.successText
-  },
-  documentButton: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: colors.accentMuted,
-    alignItems: 'center',
-    justifyContent: 'center'
   }
 });

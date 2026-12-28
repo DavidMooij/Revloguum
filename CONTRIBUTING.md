@@ -11,7 +11,7 @@ Thank you for improving Revloguum. Contributions should preserve its local-first
 
 ## Development Setup
 
-Install dependencies from the lockfile:
+Install dependencies from the lockfile (Node.js 22 or newer is required for the automated tests):
 
 ```bash
 npm ci
@@ -77,6 +77,13 @@ Project coding-agent rules are in [.github/copilot-instructions.md](.github/copi
 Run before submitting a pull request:
 
 ```bash
+npm run release:check
+```
+
+The release check runs the unit tests, TypeScript check, Expo Doctor, locale parity and placeholder check, Markdown/image link verification, version metadata checks, screenshot metadata/wordlist checks, gitleaks (when installed), dependency audit summary, and whitespace check. The individual commands are still available:
+
+```bash
+npm test
 ./node_modules/.bin/tsc --noEmit --pretty false
 node -e "JSON.parse(require('fs').readFileSync('src/i18n/locales/en.json','utf8')); JSON.parse(require('fs').readFileSync('src/i18n/locales/de.json','utf8'))"
 npm audit --omit=dev
@@ -85,15 +92,18 @@ git diff --check
 
 Do not run `npm audit fix --force`. Review proposed dependency changes against Expo compatibility and test native builds before committing an upgrade.
 
-There is no automated test suite yet. Manually test the affected flows on a development build. Depending on the change, cover:
+The automated tests currently cover backup streaming, backup record/table handling, auto-backup helpers, and legacy purchase-cost import migration. Manually test the affected flows on a development build as well. Depending on the change, cover:
 
 - vehicle create, edit, management, and delete;
 - service, grouped service, fuel, and payment create/edit/delete;
 - odometer recalculation after lowering or deleting entries;
 - service and payment interval persistence and reminder rescheduling;
 - document create/edit/reorder/delete from camera and gallery;
+- cost photo add/edit/remove, encrypted cleanup after cost or vehicle deletion, and backup/PDF inclusion options;
 - encrypted media cleanup after replacement and owner deletion;
-- backup export, wrong-password failure, restore, and old-backup compatibility;
+- open fuel receipt capture (one to five photos), cold-start behavior, completion/discard, retention, orphan cleanup, combined reminders, and backup/PDF exclusion;
+- backup export, wrong-password failure, restore, same-ID vehicle merge with local open receipts, and old-backup compatibility;
+- auto-backup folder selection, password setup, manual "Back up now", rotation, failure retry, and restore from a backup folder;
 - PDF combinations for costs, notes, photos, documents, and document pages;
 - English/German switching, long labels, empty states, and Clear View mode.
 

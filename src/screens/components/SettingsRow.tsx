@@ -4,7 +4,7 @@ import { FontAwesome5 as Icon } from '@expo/vector-icons';
 import { colors } from '../../theme/colors';
 import { spacing } from '../../theme/spacing';
 import { typeScale } from '../../theme/typography';
-import { readableColor, readableLineHeight, readableSize } from '../../theme/readability';
+import { readableColor, readableLineHeight, readableSize, useThemedStyles } from '../../theme/readability';
 import { useAppStore } from '../../store/appStore';
 
 interface SettingsRowProps {
@@ -17,6 +17,7 @@ interface SettingsRowProps {
 }
 
 export default function SettingsRow({ icon, label, sublabel, onPress, right, danger }: SettingsRowProps) {
+  const styles = useThemedStyles(baseStyles);
   const readabilityMode = useAppStore((s) => s.readabilityMode);
 
   return (
@@ -78,7 +79,7 @@ export default function SettingsRow({ icon, label, sublabel, onPress, right, dan
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',

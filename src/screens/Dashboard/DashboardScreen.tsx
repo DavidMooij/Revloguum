@@ -20,7 +20,7 @@ import { SQLiteFuelRepo as FuelRepo } from '../../data/repositories/SQLiteFuelRe
 import { haptic } from '@/utils/haptics';
 import QuickFuelModal from '../Fuel/QuickFuelModal';
 import VehicleSelector from './components/VehicleSelector';
-import DashboardInfoCard from './components/DashboardInfoCard';
+import DashboardStatusCard, { type DashboardStatusRow } from './components/DashboardStatusCard';
 import { formatCost } from '@/utils/format';
 import LastFuelCard from './components/LastFuelCard';
 import { getVehicleFunFact } from '@/utils/vehicleFunFact';
@@ -30,11 +30,28 @@ import { usePaymentTypeLabel } from '@/hooks/usePaymentTypeLabel';
 import { useFeedback } from '../components/feedback/Feedbackprovider';
 import { useAppStore } from '@/store/appStore';
 import { syncNotifications } from '@/notifications/syncNotifications';
-import { recalculateVehicleOdometer } from '@/utils/updateVehicleOdometer';
+import { readLatestOdometerUpdateTs, recalculateVehicleOdometer } from '@/utils/updateVehicleOdometer';
+import { daysSince, formatDateShort } from '@/utils/date';
+import { useKmUpdates } from '@/hooks/useKmUpdates';
+import KmUpdateModal, { type KmUpdateFormData } from '../KmUpdates/KmUpdateModal';
 import { computeServiceDueStatus, isServiceOverdue } from '@/domain/services/serviceDue';
-import { computePaymentDueSummary, type PaymentDueOccurrence } from '@/domain/services/paymentDue';
+import { computePaymentDueSummary, DEFAULT_PAYMENT_HORIZON_DAYS, type PaymentDueOccurrence } from '@/domain/services/paymentDue';
+import { MS_PER_DAY } from '@/domain/constants';
+import * as Notifications from 'expo-notifications';
+import FuelActionButton from './components/FuelActionButton';
+import FuelReceiptCameraModal from '../Fuel/FuelReceiptCameraModal';
+import { useFuelSettings } from '@/hooks/useFuelSettings';
+import { useOpenFuelReceipts } from '@/hooks/useOpenFuelReceipts';
+import type { CreateOpenFuelReceiptInput } from '@/domain/entities/OpenFuelReceipt';
+import { fuelReceiptExpiresAt } from '@/domain/entities/OpenFuelReceipt';
+import { OPEN_FUEL_RECEIPT_NOTIFICATION_TYPE } from '@/notifications/syncOpenFuelReceiptNotifications';
+import type { FuelButtonAction } from '@/domain/entities/FuelSettings';
+import { useThemedStyles } from '@/theme/readability';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
+
+const STALE_ODOMETER_DAYS = 30;
+const RECEIPT_EXPIRY_WARNING_DAYS = 3;
 
 export interface OverdueItem {
   serviceTypeId: string;
@@ -43,6 +60,8 @@ export interface OverdueItem {
   translationKey?: string;
   kmOverdue: number | null;
   daysOverdue: number | null;
+  nextKm: number | null;
+  nextDays: number | null;
   neverDone: boolean;
 }
 
@@ -57,10 +76,40 @@ export interface NextServiceItem {
 
 interface DashboardData {
   lastFuel: FuelEntry | null;
+  fuelConsumption: number | null;
+  fuelConsumptionTrend: number | null;
+  odometerStandTs: number | null;
+  monthCost: number;
   overdueItems: OverdueItem[];
   overduePayments: PaymentDueOccurrence[];
   nextService: NextServiceItem | null;
   nextPayment: PaymentDueOccurrence | null;
+}
+
+const EMPTY_DASHBOARD_DATA: DashboardData = {
+  lastFuel: null,
+  fuelConsumption: null,
+  fuelConsumptionTrend: null,
+  odometerStandTs: null,
+  monthCost: 0,
+  overdueItems: [],
+  overduePayments: [],
+  nextService: null,
+  nextPayment: null
+};
+
+function computeFuelConsumption(entry: FuelEntry | null, previous: FuelEntry | null): number | null {
+  if (!entry || !previous || entry.liters <= 0) return null;
+  const km = entry.odometerKm - previous.odometerKm;
+  if (km <= 0) return null;
+  return (entry.liters / km) * 100;
+}
+
+function currentMonthRange(now: Date = new Date()): { startTs: number; endTs: number } {
+  return {
+    startTs: new Date(now.getFullYear(), now.getMonth(), 1).getTime(),
+    endTs: new Date(now.getFullYear(), now.getMonth() + 1, 1).getTime()
+  };
 }
 
 function computeNextServiceScore(status: {
@@ -82,6 +131,7 @@ function computeNextServiceScore(status: {
 }
 
 export default function DashboardScreen() {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const getLabel = useServiceTypeLabel();
   const getPaymentTypeLabel = usePaymentTypeLabel();
@@ -91,28 +141,25 @@ export default function DashboardScreen() {
   const { paymentTypes } = usePaymentTypes();
   const { vehicles, activeVehicleId, setActiveVehicleId, refresh } = useVehicles();
   const activeVehicle = vehicles.find((m) => m.id === activeVehicleId) ?? vehicles[0] ?? null;
-  const [data, setData] = useState<DashboardData>({
-    lastFuel: null,
-    overdueItems: [],
-    overduePayments: [],
-    nextService: null,
-    nextPayment: null
-  });
+  const areVehiclesReady = useAppStore((s) => s.areVehiclesReady);
+  const { settings: fuelSettings, loading: fuelSettingsLoading } = useFuelSettings();
+  const { receipts, createReceipt, refresh: refreshReceipts } = useOpenFuelReceipts(activeVehicle?.id);
+  const { getReferenceOdometer, addUpdate } = useKmUpdates(activeVehicle?.id ?? null);
+  const [data, setData] = useState<DashboardData>(EMPTY_DASHBOARD_DATA);
   const [fuelModalVisible, setFuelModalVisible] = useState(false);
+  const [cameraVisible, setCameraVisible] = useState(false);
+  const [kmModalVisible, setKmModalVisible] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const loadSeqRef = useRef(0);
+  const coldStartHandledRef = useRef(false);
+  const cameraOpenedOnStartRef = useRef(false);
   const paymentTypeById = new Map(paymentTypes.map((pt) => [pt.id, pt]));
 
   const loadData = useCallback(async (vehicleId: string | null) => {
     const seq = ++loadSeqRef.current;
 
     if (!vehicleId) {
-      setData({
-        lastFuel: null,
-        overdueItems: [],
-        overduePayments: [],
-        nextService: null,
-        nextPayment: null
-      });
+      setData(EMPTY_DASHBOARD_DATA);
       return;
     }
 
@@ -125,30 +172,30 @@ export default function DashboardScreen() {
     const vehicle = await vehicleRepo.getById(vehicleId);
     if (!vehicle) {
       if (seq === loadSeqRef.current) {
-        setData({
-          lastFuel: null,
-          overdueItems: [],
-          overduePayments: [],
-          nextService: null,
-          nextPayment: null
-        });
+        setData(EMPTY_DASHBOARD_DATA);
       }
       return;
     }
 
-    const [lastFuelArr, paymentHistory, paymentIntervals] = await Promise.all([
-      fuelRepo.fetchFiltered({ vehicleId, limit: 1 }),
+    const { startTs, endTs } = currentMonthRange();
+    const [fuelEntries, paymentHistory, paymentIntervals, monthCost] = await Promise.all([
+      fuelRepo.fetchFiltered({ vehicleId, limit: 3 }),
       costRepo.getHistory(vehicleId),
-      costRepo.getIntervals(vehicleId)
+      costRepo.getIntervals(vehicleId),
+      costRepo.getTotalCostBetween(vehicleId, startTs, endTs)
     ]);
 
-    const lastFuel = lastFuelArr[0] ?? null;
+    const [lastFuel = null, previousFuel = null, fuelBeforePrevious = null] = fuelEntries;
+    const fuelConsumption = computeFuelConsumption(lastFuel, previousFuel);
+    const previousConsumption = computeFuelConsumption(previousFuel, fuelBeforePrevious);
+    const fuelConsumptionTrend = fuelConsumption !== null && previousConsumption !== null ? fuelConsumption - previousConsumption : null;
+    const odometerStandTs = (await readLatestOdometerUpdateTs(db, vehicleId)) ?? vehicle.createdAt;
 
     const paymentDue = computePaymentDueSummary({
       intervals: paymentIntervals,
       historyEntries: paymentHistory,
       nowTs: Date.now(),
-      horizonEndTs: Date.now() + 3650 * 86400000
+      horizonEndTs: Date.now() + DEFAULT_PAYMENT_HORIZON_DAYS * MS_PER_DAY
     });
 
     const nextPayment = paymentDue.upcoming[0] ?? null;
@@ -189,6 +236,8 @@ export default function DashboardScreen() {
             translationKey: st.translationKey,
             kmOverdue: status.kmOverdue,
             daysOverdue: status.daysOverdue,
+            nextKm: status.nextKm,
+            nextDays: status.nextDays,
             neverDone: status.neverDone
           });
         }
@@ -225,6 +274,10 @@ export default function DashboardScreen() {
 
     setData({
       lastFuel,
+      fuelConsumption,
+      fuelConsumptionTrend,
+      odometerStandTs,
+      monthCost,
       overdueItems,
       overduePayments,
       nextService,
@@ -241,7 +294,7 @@ export default function DashboardScreen() {
       let cancelled = false;
 
       const reload = async () => {
-        await refresh();
+        await Promise.all([refresh(), refreshReceipts()]);
         if (!cancelled) {
           const currentId = useAppStore.getState().activeVehicleId ?? useAppStore.getState().vehicles[0]?.id ?? null;
           await loadData(currentId);
@@ -253,20 +306,98 @@ export default function DashboardScreen() {
         cancelled = true;
         loadSeqRef.current += 1;
       };
-    }, [refresh, loadData])
+    }, [refresh, refreshReceipts, loadData])
   );
 
-  const handleQuickFuelSave = useCallback(
-    async (entry: { odometerKm: number; liters: number; cost: number; notes: string | null }) => {
-      if (!activeVehicle) return;
+  const openCamera = useCallback((onStart = false) => {
+    cameraOpenedOnStartRef.current = onStart;
+    setCameraVisible(true);
+  }, []);
 
-      const vehicleId = activeVehicle.id;
+  const runFuelAction = useCallback(
+    (action: FuelButtonAction) => {
+      if (action === 'camera') openCamera();
+      else setFuelModalVisible(true);
+    },
+    [openCamera]
+  );
+
+  useEffect(() => {
+    if (coldStartHandledRef.current || fuelSettingsLoading || !areVehiclesReady) return;
+    coldStartHandledRef.current = true;
+    if (!fuelSettings.cameraOnStart || !activeVehicle) return;
+
+    let cancelled = false;
+    void Notifications.getLastNotificationResponseAsync()
+      .then((response) => {
+        if (cancelled || response?.notification.request.content.data?.type === OPEN_FUEL_RECEIPT_NOTIFICATION_TYPE) return;
+        openCamera(true);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [fuelSettingsLoading, areVehiclesReady, fuelSettings.cameraOnStart, activeVehicle?.id, openCamera]);
+
+  const handleReceiptCreated = useCallback(
+    async (input: CreateOpenFuelReceiptInput) => {
+      await createReceipt(input);
+      showToast({ titleKey: 'toast.receiptSaved', variant: 'success' });
+      const currentId = useAppStore.getState().activeVehicleId ?? useAppStore.getState().vehicles[0]?.id ?? null;
+      await loadData(currentId);
+    },
+    [createReceipt, showToast, loadData]
+  );
+
+  const closeCamera = useCallback(() => {
+    cameraOpenedOnStartRef.current = false;
+    setCameraVisible(false);
+  }, []);
+
+  const handleCameraPermissionDenied = useCallback(() => {
+    const openedOnStart = cameraOpenedOnStartRef.current;
+    closeCamera();
+    if (!openedOnStart) {
+      setFuelModalVisible(true);
+      showToast({ titleKey: 'fuelReceipts.cameraPermissionDenied', variant: 'warning' });
+    }
+  }, [closeCamera, showToast]);
+
+  const closeQuickFuel = useCallback(
+    (pendingReceipt?: CreateOpenFuelReceiptInput) => {
+      setFuelModalVisible(false);
+      if (!pendingReceipt) return;
+      void handleReceiptCreated(pendingReceipt).catch(() => {
+        showToast({ titleKey: 'fuelReceipts.saveError', variant: 'error' });
+      });
+    },
+    [handleReceiptCreated, showToast]
+  );
+
+  const handleRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([refresh(), refreshReceipts()]);
+      const currentId = useAppStore.getState().activeVehicleId ?? useAppStore.getState().vehicles[0]?.id ?? null;
+      await loadData(currentId);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refresh, refreshReceipts, loadData]);
+
+  const handleQuickFuelSave = useCallback(
+    async (
+      entry: { dateTs: number; odometerKm: number; liters: number; cost: number; notes: string | null },
+      selectedVehicleId?: string
+    ) => {
+      const vehicleId = selectedVehicleId ?? activeVehicle?.id;
+      if (!vehicleId) return;
+
       const db = await getDatabase();
       const fuelRepo = new FuelRepo(db);
 
       await fuelRepo.insert({
         vehicleId,
-        dateTs: Date.now(),
         ...entry
       });
 
@@ -281,6 +412,23 @@ export default function DashboardScreen() {
       void syncNotifications().catch(() => {});
     },
     [activeVehicle, refresh, loadData]
+  );
+
+  const handleKmUpdateSave = useCallback(
+    async (data: KmUpdateFormData) => {
+      if (!activeVehicle) return;
+
+      await addUpdate({
+        vehicleId: activeVehicle.id,
+        dateTs: data.dateTs,
+        odometerKm: data.odometerKm,
+        notes: data.notes
+      });
+
+      const currentId = useAppStore.getState().activeVehicleId ?? useAppStore.getState().vehicles[0]?.id ?? null;
+      await loadData(currentId);
+    },
+    [activeVehicle, addUpdate, loadData]
   );
 
   if (!activeVehicle) {
@@ -311,39 +459,48 @@ export default function DashboardScreen() {
     );
   }
 
-  function formatNextService(service: NextServiceItem | null) {
-    if (!service) return '-';
+  function formatServiceDue(item: {
+    nextKm: number | null;
+    nextDays: number | null;
+    kmOverdue: number | null;
+    daysOverdue: number | null;
+  }): string {
+    const parts: string[] = [];
 
-    if (service.nextKm !== null) {
-      return t('dashboard.inKm', {
-        km: service.nextKm.toLocaleString()
-      });
+    if (item.kmOverdue !== null) {
+      parts.push(t('dashboard.overdueByKm', { km: item.kmOverdue.toLocaleString() }));
+    } else if (item.nextKm !== null) {
+      parts.push(t('dashboard.inKm', { km: item.nextKm.toLocaleString() }));
     }
 
-    if (service.nextDays !== null) {
-      return t('dashboard.inDays', {
-        days: service.nextDays
-      });
+    if (item.daysOverdue !== null) {
+      parts.push(t('dashboard.overdueByDays', { days: item.daysOverdue }));
+    } else if (item.nextDays !== null) {
+      parts.push(t('dashboard.inDays', { days: item.nextDays }));
     }
 
-    return '-';
+    return parts.join(' · ');
+  }
+
+  function formatNextService(service: NextServiceItem | null): string {
+    if (!service) return '–';
+    return formatServiceDue({ ...service, kmOverdue: null, daysOverdue: null }) || '–';
   }
 
   const overdueService = data.overdueItems[0] ?? null;
 
   const formatOverdueServiceSubtitle = (item: OverdueItem | null) => {
     if (!item) return t('dashboard.vehicleUpToDate');
-    if (item.neverDone) return t('dashboard.neverDone');
 
-    const chunks: string[] = [];
-    if (item.kmOverdue != null && item.kmOverdue > 0) {
-      chunks.push(`+${item.kmOverdue.toLocaleString()} km ${t('dashboard.overdue')}`);
+    const due = formatServiceDue(item);
+    if (item.neverDone) {
+      return due ? `${t('dashboard.neverDone')} · ${due}` : t('dashboard.neverDone');
     }
-    if (item.daysOverdue != null && item.daysOverdue > 0) {
-      chunks.push(`+${item.daysOverdue} ${t('dashboard.daysOverdue')}`);
-    }
-    return chunks.join(' · ');
+    return due || t('dashboard.neverDone');
   };
+
+  const formatPaymentDays = (days: number | null) =>
+    (days ?? 0) <= 0 ? t('dashboard.dueToday') : t('dashboard.inDays', { days: days ?? 0 });
 
   const getPaymentCategoryLabel = (category: string) => {
     const type = paymentTypeById.get(category);
@@ -354,6 +511,60 @@ export default function DashboardScreen() {
     return translated === key ? category : translated;
   };
 
+  const odometerValue = activeVehicle.currentOdometer > 0 ? `${activeVehicle.currentOdometer.toLocaleString()} km` : '–';
+  const odometerStandIsStale = data.odometerStandTs !== null && daysSince(data.odometerStandTs) > STALE_ODOMETER_DAYS;
+
+  const overduePayment = data.overduePayments[0] ?? null;
+  const openFuelReceipts = receipts.filter((receipt) => receipt.vehicleId === activeVehicle.id);
+  const hasReceiptExpiringSoon = openFuelReceipts.some((receipt) => {
+    const expiresAt = fuelReceiptExpiresAt(receipt, fuelSettings.retentionDays);
+    return expiresAt !== null && expiresAt - Date.now() <= RECEIPT_EXPIRY_WARNING_DAYS * MS_PER_DAY;
+  });
+
+  const overdueRows: DashboardStatusRow[] = [];
+  if (overdueService) {
+    overdueRows.push({
+      id: `service-${overdueService.serviceTypeId}`,
+      icon: overdueService.serviceTypeIcon,
+      title: getLabel({ name: overdueService.serviceTypeName, translationKey: overdueService.translationKey }),
+      detail: formatOverdueServiceSubtitle(overdueService),
+      onPress: () => navigation.navigate('VehicleHistory', { vehicleId: activeVehicle.id })
+    });
+  }
+  if (overduePayment) {
+    overdueRows.push({
+      id: `payment-${overduePayment.intervalId}-${overduePayment.dueTs}`,
+      icon: 'receipt',
+      title: getPaymentCategoryLabel(overduePayment.category),
+      detail: t('dashboard.daysOverdueDetailed', { days: overduePayment.daysOverdue ?? 0 }),
+      value: formatCost(overduePayment.amount),
+      onPress: () => navigation.navigate('VehicleCosts', { vehicleId: activeVehicle.id })
+    });
+  }
+
+  const upcomingRows: DashboardStatusRow[] = [];
+  if (data.nextService) {
+    upcomingRows.push({
+      id: `next-service-${data.nextService.serviceTypeId}`,
+      icon: data.nextService.serviceTypeIcon,
+      title: getLabel({ name: data.nextService.serviceTypeName, translationKey: data.nextService.translationKey }),
+      detail: formatNextService(data.nextService),
+      onPress: () => navigation.navigate('VehicleHistory', { vehicleId: activeVehicle.id })
+    });
+  }
+  if (data.nextPayment) {
+    upcomingRows.push({
+      id: `next-payment-${data.nextPayment.intervalId}-${data.nextPayment.dueTs}`,
+      icon: 'receipt',
+      title: getPaymentCategoryLabel(data.nextPayment.category),
+      detail: formatPaymentDays(data.nextPayment.daysUntilDue),
+      value: formatCost(data.nextPayment.amount),
+      onPress: () => navigation.navigate('VehicleCosts', { vehicleId: activeVehicle.id })
+    });
+  }
+
+  const nothingPending = overdueRows.length === 0 && upcomingRows.length === 0;
+
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <View style={styles.header}>
@@ -361,22 +572,27 @@ export default function DashboardScreen() {
         <Text style={typography.bodySmall}>{t('dashboard.subtitle')}</Text>
       </View>
 
-      <View>
-        {vehicles.length > 1 && (
-          <VehicleSelector
-            vehicles={vehicles}
-            activeId={activeVehicleId}
-            onSelect={(id) => {
-              haptic.light();
-              setActiveVehicleId(id);
-            }}
-          />
-        )}
-      </View>
+      <VehicleSelector
+        vehicles={vehicles}
+        activeId={activeVehicleId}
+        onSelect={(id) => {
+          haptic.light();
+          setActiveVehicleId(id);
+        }}
+      />
 
-      <View style={[styles.body, vehicles.length > 1 && styles.bodyWithSelector]}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.body}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.accent} colors={[colors.accent]} />
+        }
+      >
         <LastFuelCard
           entry={data.lastFuel}
+          consumption={data.fuelConsumption}
+          consumptionTrend={data.fuelConsumptionTrend}
           t={t}
           onPress={() =>
             navigation.navigate('VehicleFuelHistory', {
@@ -385,126 +601,143 @@ export default function DashboardScreen() {
           }
         />
 
-        <View style={styles.infoGrid}>
-          <DashboardInfoCard
-            label={t('dashboard.overdueServices')}
-            title={
-              overdueService
-                ? getLabel({
-                    name: overdueService.serviceTypeName,
-                    translationKey: overdueService.translationKey
-                  })
-                : t('dashboard.noOverdueServices')
-            }
-            subtitle={formatOverdueServiceSubtitle(overdueService)}
-            icon={overdueService ? 'exclamation-triangle' : 'check-circle'}
-            onPress={() =>
-              navigation.navigate('VehicleHistory', {
-                vehicleId: activeVehicle.id
-              })
-            }
-            variant={overdueService ? 'warning' : 'normal'}
-          />
+        {openFuelReceipts.length > 0 ? (
+          <TouchableOpacity
+            style={styles.receiptNotice}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            onPress={() => {
+              const first = openFuelReceipts[0];
+              navigation.navigate('OpenFuelReceipts', {
+                vehicleId: activeVehicle.id,
+                receiptId: openFuelReceipts.length === 1 ? first.id : undefined
+              });
+            }}
+          >
+            <View style={styles.receiptNoticeIcon}>
+              <Icon name="receipt" size={17} color={colors.accentText} />
+            </View>
+            <View style={styles.receiptNoticeText}>
+              <Text style={styles.receiptNoticeTitle}>{t('fuelReceipts.dashboardTitle', { count: openFuelReceipts.length })}</Text>
+              {hasReceiptExpiringSoon ? <Text style={styles.receiptNoticeHint}>{t('fuelReceipts.dashboardExpiring')}</Text> : null}
+            </View>
+            <Icon name="chevron-right" size={11} color={colors.text2} />
+          </TouchableOpacity>
+        ) : null}
 
-          <DashboardInfoCard
-            label={t('dashboard.overduePayments')}
-            title={data.overduePayments[0] ? getPaymentCategoryLabel(data.overduePayments[0].category) : t('dashboard.noOverduePayments')}
-            subtitle={
-              data.overduePayments[0]
-                ? t('dashboard.daysOverdueDetailed', {
-                    days: data.overduePayments[0].daysOverdue ?? 0
-                  })
-                : t('dashboard.paymentStatusGood')
-            }
-            icon={data.overduePayments[0] ? 'exclamation-triangle' : 'check-circle'}
-            value={data.overduePayments[0] ? formatCost(data.overduePayments[0].amount) : undefined}
-            onPress={() =>
-              navigation.navigate('VehicleCosts', {
-                vehicleId: activeVehicle.id
-              })
-            }
-            variant={data.overduePayments[0] ? 'warning' : 'normal'}
-          />
-        </View>
-
-        <View style={styles.infoGrid}>
-          <DashboardInfoCard
-            label={t('dashboard.nextService')}
-            title={
-              data.nextService
-                ? getLabel({
-                    name: data.nextService.serviceTypeName,
-                    translationKey: data.nextService.translationKey
-                  })
-                : t('dashboard.noServiceDue')
-            }
-            subtitle={data.nextService ? formatNextService(data.nextService) : t('dashboard.allGood')}
-            icon={data.nextService?.serviceTypeIcon ?? 'tools'}
-            onPress={() =>
-              navigation.navigate('VehicleHistory', {
-                vehicleId: activeVehicle.id
-              })
-            }
-          />
-          <DashboardInfoCard
-            label={t('dashboard.nextPayment')}
-            title={data.nextPayment ? getPaymentCategoryLabel(data.nextPayment.category) : t('dashboard.noPayments')}
-            subtitle={
-              data.nextPayment
-                ? t('dashboard.inDays', {
-                    days: data.nextPayment.daysUntilDue ?? 0
-                  })
-                : t('dashboard.addPaymentsHint')
-            }
-            icon="receipt"
-            value={data.nextPayment ? formatCost(data.nextPayment.amount) : undefined}
-            onPress={() =>
-              navigation.navigate('VehicleCosts', {
-                vehicleId: activeVehicle.id
-              })
-            }
-          />
-        </View>
-
-        <View style={styles.odoCard}>
+        <TouchableOpacity
+          style={styles.odoCard}
+          onPress={() => {
+            haptic.light();
+            setKmModalVisible(true);
+          }}
+          activeOpacity={0.8}
+          accessible
+          accessibilityRole="button"
+          accessibilityLabel={t('kmUpdate.newTitle')}
+        >
           <View style={styles.odoIcon}>
             <Icon name="tachometer-alt" size={18} color={colors.accent} />
           </View>
 
           <View style={styles.odoContent}>
-            <Text style={styles.odoValue}>{activeVehicle.currentOdometer.toLocaleString()} km</Text>
+            <Text style={styles.odoValue}>{odometerValue}</Text>
 
-            <Text style={styles.odoJoke}>{getVehicleFunFact(t, activeVehicle.vehicleType, activeVehicle.currentOdometer)}</Text>
+            {odometerStandIsStale && data.odometerStandTs !== null ? (
+              <View style={styles.standRow}>
+                <Icon name="clock" size={9} color={colors.warningText} />
+                <Text style={styles.standHint}>{t('dashboard.standFrom', { date: formatDateShort(data.odometerStandTs) })}</Text>
+              </View>
+            ) : (
+              <Text style={styles.odoJoke}>{getVehicleFunFact(t, activeVehicle.vehicleType, activeVehicle.currentOdometer)}</Text>
+            )}
           </View>
-        </View>
-      </View>
+        </TouchableOpacity>
 
-      <TouchableOpacity
+        {nothingPending ? (
+          <View style={styles.allGoodCard}>
+            <View style={styles.allGoodIcon}>
+              <Icon name="check" size={20} color={colors.success} />
+            </View>
+
+            <Text style={styles.allGoodTitle}>{t('dashboard.allGoodTitle')}</Text>
+            <Text style={styles.allGoodSubtitle}>{t('dashboard.allGoodSubtitle')}</Text>
+          </View>
+        ) : (
+          <>
+            <DashboardStatusCard title={t('dashboard.statusOverdue')} rows={overdueRows} tone="warning" />
+            <DashboardStatusCard title={t('dashboard.statusUpcoming')} rows={upcomingRows} />
+          </>
+        )}
+
+        <TouchableOpacity
+          style={styles.costLine}
+          onPress={() =>
+            navigation.navigate('VehicleStats', {
+              vehicleId: activeVehicle.id
+            })
+          }
+          activeOpacity={0.8}
+          accessibilityRole="button"
+          accessibilityLabel={t('dashboard.openAnalytics')}
+        >
+          <View style={styles.costLineIcon}>
+            <Icon name="wallet" size={11} color={colors.text2} />
+          </View>
+          <Text style={styles.costLineLabel}>{t('dashboard.thisMonth')}</Text>
+          <Text style={styles.costLineValue}>{data.monthCost > 0 ? formatCost(data.monthCost) : '–'}</Text>
+          <Icon name="chevron-right" size={10} color={colors.text3} />
+        </TouchableOpacity>
+      </ScrollView>
+
+      <FuelActionButton
         style={styles.fab}
-        onPress={() => {
-          haptic.light();
-          setFuelModalVisible(true);
-        }}
-        activeOpacity={0.85}
-      >
-        <Icon name="gas-pump" size={18} color={colors.white} />
-      </TouchableOpacity>
+        onTap={() => runFuelAction(fuelSettings.tapAction)}
+        onHold={() => runFuelAction(fuelSettings.holdAction)}
+        accessibilityLabel={t('fuelReceipts.buttonAccessibility')}
+      />
 
       <QuickFuelModal
         visible={fuelModalVisible}
-        onClose={() => setFuelModalVisible(false)}
-        onSave={async (data) => {
-          await handleQuickFuelSave(data);
+        onClose={closeQuickFuel}
+        onSave={async (data, selectedVehicleId) => {
+          await handleQuickFuelSave(data, selectedVehicleId);
           showToast({ titleKey: 'toast.fuelAdded', variant: 'success' });
         }}
         vehicle={activeVehicle}
+        vehicles={vehicles}
         lastEntry={data.lastFuel}
+      />
+
+      <FuelReceiptCameraModal
+        visible={cameraVisible}
+        vehicles={vehicles}
+        initialVehicleId={activeVehicle.id}
+        onClose={closeCamera}
+        onFinish={handleReceiptCreated}
+        onPermissionDenied={handleCameraPermissionDenied}
+      />
+
+      <KmUpdateModal
+        visible={kmModalVisible}
+        onClose={() => setKmModalVisible(false)}
+        onSave={async (kmData) => {
+          await handleKmUpdateSave(kmData);
+          showToast({ titleKey: 'toast.kmUpdateAdded', variant: 'success' });
+        }}
+        vehicle={activeVehicle}
+        getReferenceOdometer={getReferenceOdometer}
+        onManage={() =>
+          navigation.navigate('KmUpdates', {
+            vehicleId: activeVehicle.id
+          })
+        }
       />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg0 },
 
   header: {
@@ -516,6 +749,32 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.sm
   },
 
+  scroll: {
+    flex: 1
+  },
+
+  receiptNotice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.accent,
+    backgroundColor: colors.bg1
+  },
+  receiptNoticeIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.bg1
+  },
+  receiptNoticeText: { flex: 1, gap: 2 },
+  receiptNoticeTitle: { ...typography.body, color: colors.text0, fontWeight: '700' },
+  receiptNoticeHint: { ...typography.bodySmall, color: colors.warningText },
+
   odoCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -523,8 +782,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border1,
-    padding: spacing.md,
-    marginBottom: spacing.md
+    padding: spacing.md
   },
 
   odoIcon: {
@@ -541,10 +799,6 @@ const styles = StyleSheet.create({
     flex: 1
   },
 
-  odoLabel: {
-    ...typography.overline
-  },
-
   odoValue: {
     marginTop: 0,
     fontSize: typeScale.titleXL,
@@ -552,17 +806,29 @@ const styles = StyleSheet.create({
     color: colors.text0,
     letterSpacing: -0.8
   },
+
   odoJoke: {
     marginTop: spacing.xs,
     fontSize: typeScale.bodySmall,
     color: colors.text2,
     fontStyle: 'italic',
-    lineHeight: 12
+    lineHeight: 17
   },
-  body: { padding: spacing.lg, gap: spacing.md, paddingBottom: 120 },
-  bodyWithSelector: {
-    paddingTop: spacing.sm
+
+  standRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: spacing.xs
   },
+
+  standHint: {
+    fontSize: typeScale.caption,
+    fontWeight: '600',
+    color: colors.warningText
+  },
+
+  body: { padding: spacing.lg, paddingTop: spacing.xs, gap: spacing.md, paddingBottom: 120 },
 
   emptyCenter: {
     flex: 1,
@@ -571,6 +837,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     padding: spacing.xxl
   },
+
   addBtn: {
     marginTop: spacing.md,
     backgroundColor: colors.accent,
@@ -578,32 +845,84 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xxl,
     paddingVertical: spacing.md
   },
-  infoGrid: {
-    flexDirection: 'row',
-    gap: spacing.sm
-  },
-  infoHalf: {
-    flex: 1
-  },
+
   addBtnText: {
     color: colors.white,
     fontWeight: '600',
     fontSize: typeScale.body
   },
-  fab: {
-    position: 'absolute',
-    bottom: 55,
-    right: spacing.lg,
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    backgroundColor: colors.accent,
+
+  allGoodCard: {
+    alignItems: 'center',
+    backgroundColor: colors.bg1,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.border1,
+    paddingVertical: spacing.xxl,
+    paddingHorizontal: spacing.lg,
+    overflow: 'hidden'
+  },
+
+  allGoodIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.successMuted,
+    borderWidth: 1,
+    borderColor: colors.border1,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: colors.accent,
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 8
+    marginBottom: spacing.md
+  },
+
+  allGoodTitle: {
+    fontSize: typeScale.subtitle,
+    fontWeight: '800',
+    color: colors.text0
+  },
+
+  allGoodSubtitle: {
+    marginTop: spacing.xs,
+    fontSize: typeScale.bodySmall,
+    color: colors.text2,
+    textAlign: 'center'
+  },
+
+  costLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.bg1,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border1,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm
+  },
+
+  costLineIcon: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colors.bg2,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+
+  costLineLabel: {
+    flex: 1,
+    fontSize: typeScale.bodySmall,
+    color: colors.text2
+  },
+
+  costLineValue: {
+    fontSize: typeScale.bodySmall,
+    fontWeight: '700',
+    color: colors.text0
+  },
+
+  fab: {
+    bottom: 49,
+    right: spacing.lg - 6
   }
 });

@@ -4,17 +4,43 @@ import { FontAwesome5 as Icon } from '@expo/vector-icons';
 import { colors } from '../../../theme/colors';
 import { spacing, radius } from '../../../theme/spacing';
 import { typography, typeScale } from '../../../theme/typography';
-import { formatCost, formatOdometer } from '../../../utils/format';
+import { formatCost } from '../../../utils/format';
 import { formatDateRelative } from '../../../utils/date';
 import type { FuelEntry } from '../../../domain/entities/FuelEntry';
+import { useThemedStyles } from '@/theme/readability';
 
 interface Props {
   entry: FuelEntry | null;
+  consumption: number | null;
+  consumptionTrend: number | null;
   onPress: () => void;
   t: any;
 }
 
-export default function LastFuelCard({ entry, onPress, t }: Props) {
+const TREND_EPSILON = 0.05;
+
+export default function LastFuelCard({ entry, consumption, consumptionTrend, onPress, t }: Props) {
+  const styles = useThemedStyles(baseStyles);
+  const pricePerLiter = entry && entry.liters > 0 ? entry.cost / entry.liters : null;
+
+  let trendDirection: 'down' | 'up' | 'flat' | null = null;
+  if (consumptionTrend != null) {
+    if (consumptionTrend < -TREND_EPSILON) trendDirection = 'down';
+    else if (consumptionTrend > TREND_EPSILON) trendDirection = 'up';
+    else trendDirection = 'flat';
+  }
+
+  let trendLabel = t('dashboard.consumptionSame');
+  if (trendDirection === 'down') trendLabel = t('dashboard.consumptionLower');
+  else if (trendDirection === 'up') trendLabel = t('dashboard.consumptionHigher');
+
+  let trendIcon = 'minus';
+  if (trendDirection === 'down') trendIcon = 'arrow-down';
+  else if (trendDirection === 'up') trendIcon = 'arrow-up';
+
+  const trendColor = colors.text1;
+  const trendBackground = colors.bg2;
+
   return (
     <TouchableOpacity style={styles.card} activeOpacity={0.85} onPress={onPress}>
       <View style={styles.header}>
@@ -41,16 +67,31 @@ export default function LastFuelCard({ entry, onPress, t }: Props) {
             <View style={styles.price}>
               <Text style={styles.money}>{formatCost(entry.cost)}</Text>
 
-              <Text style={styles.sub}>{formatCost(entry.cost / entry.liters)}/L</Text>
+              {pricePerLiter !== null && <Text style={styles.sub}>{formatCost(pricePerLiter)}/L</Text>}
             </View>
           </View>
+
+          {consumption !== null && (
+            <View style={styles.consumptionRow}>
+              <Text style={styles.consumptionText}>{t('dashboard.consumptionAvg', { value: consumption.toFixed(1) })}</Text>
+
+              {trendDirection && (
+                <View style={[styles.trendPill, { backgroundColor: trendBackground }]} accessible accessibilityLabel={trendLabel}>
+                  <Icon name={trendIcon} size={9} color={trendColor} />
+                  {consumptionTrend != null && trendDirection !== 'flat' && (
+                    <Text style={[styles.trendText, { color: trendColor }]}>{Math.abs(consumptionTrend).toFixed(1)}</Text>
+                  )}
+                </View>
+              )}
+            </View>
+          )}
         </>
       )}
     </TouchableOpacity>
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   card: {
     backgroundColor: colors.bg1,
     borderRadius: radius.md,
@@ -103,6 +144,35 @@ const styles = StyleSheet.create({
     fontSize: typeScale.captionLarge,
     color: colors.text2,
     marginTop: 2
+  },
+
+  consumptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border1,
+    paddingTop: spacing.sm
+  },
+
+  consumptionText: {
+    fontSize: typeScale.captionLarge,
+    color: colors.text1,
+    fontWeight: '600'
+  },
+
+  trendPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2
+  },
+
+  trendText: {
+    fontSize: typeScale.micro,
+    fontWeight: '800'
   },
 
   empty: {

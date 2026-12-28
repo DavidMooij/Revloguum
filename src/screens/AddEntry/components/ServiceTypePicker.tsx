@@ -6,6 +6,7 @@ import { colors } from '../../../theme/colors';
 import { spacing, radius } from '../../../theme/spacing';
 import { typeScale } from '../../../theme/typography';
 import { useServiceTypeLabel } from '../../../hooks/useServiceTypeLabel';
+import { useThemedStyles } from '@/theme/readability';
 
 interface Props {
   serviceTypes: ServiceType[];
@@ -14,6 +15,7 @@ interface Props {
 }
 
 export default function ServiceTypePicker({ serviceTypes, selectedId, onSelect }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const getLabel = useServiceTypeLabel();
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.container}>
@@ -37,7 +39,7 @@ export default function ServiceTypePicker({ serviceTypes, selectedId, onSelect }
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     paddingVertical: spacing.xs,

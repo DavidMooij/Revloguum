@@ -20,10 +20,13 @@ import type { FuelEntry } from '../../domain/entities/FuelEntry';
 import { useFeedback } from '../components/feedback/Feedbackprovider';
 import { haptic } from '@/utils/haptics';
 import VehicleHistoryLayout from './components/VehicleHistoryLayout';
+import { useOpenFuelReceipts } from '@/hooks/useOpenFuelReceipts';
+import { useThemedStyles } from '@/theme/readability';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'VehicleFuelHistory'>;
 
 export default function VehicleFuelHistoryScreen() {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
 
   const PRESETS: { key: DateRangePreset; label: string }[] = [
@@ -36,6 +39,7 @@ export default function VehicleFuelHistoryScreen() {
   const { vehicleId } = route.params;
   const { vehicles } = useVehicles();
   const { showToast } = useFeedback();
+  const { createReceipt } = useOpenFuelReceipts(vehicleId);
   const vehicle = vehicles.find((v) => v.id === vehicleId) ?? null;
   const [fuelModal, setFuelModal] = useState(false);
   const [preset, setPreset] = useState<DateRangePreset>('all');
@@ -296,13 +300,19 @@ export default function VehicleFuelHistoryScreen() {
         <QuickFuelModal
           visible={fuelModal || !!editTarget}
           editEntry={editTarget}
-          onClose={() => {
+          onClose={(pendingReceipt) => {
             setFuelModal(false);
             setEditTarget(null);
+            if (pendingReceipt) {
+              void createReceipt(pendingReceipt)
+                .then(() => showToast({ titleKey: 'toast.receiptSaved', variant: 'success' }))
+                .catch(() => showToast({ titleKey: 'fuelReceipts.saveError', variant: 'error' }));
+            }
           }}
           onSave={async (data) => {
             if (editTarget) {
               await updateEntry(editTarget.id, {
+                dateTs: data.dateTs,
                 odometerKm: data.odometerKm,
                 liters: data.liters,
                 cost: data.cost,
@@ -311,11 +321,11 @@ export default function VehicleFuelHistoryScreen() {
             } else {
               await addEntry({
                 vehicleId,
+                dateTs: data.dateTs,
                 odometerKm: data.odometerKm,
                 liters: data.liters,
                 cost: data.cost,
-                notes: data.notes,
-                dateTs: Date.now()
+                notes: data.notes
               });
             }
             setFuelModal(false);
@@ -330,7 +340,7 @@ export default function VehicleFuelHistoryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   filterContainer: {
     backgroundColor: colors.bg0,
     borderBottomWidth: StyleSheet.hairlineWidth,

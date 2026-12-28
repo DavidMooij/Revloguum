@@ -8,6 +8,7 @@ import { spacing, radius } from '../../../theme/spacing';
 import { typography, typeScale } from '../../../theme/typography';
 import TextInputField from '../../components/TextInputField';
 import ServiceTypePicker from './ServiceTypePicker';
+import { useThemedStyles } from '@/theme/readability';
 
 export interface ServiceBlock {
   key: string;
@@ -27,6 +28,7 @@ interface Props {
 }
 
 export default function ServiceBlockEditor({ index, block, serviceTypes, canRemove, error, onChange, onRemove }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
 
   const selected = serviceTypes.find((s) => s.id === block.serviceTypeId);
@@ -71,7 +73,7 @@ export default function ServiceBlockEditor({ index, block, serviceTypes, canRemo
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   card: {
     backgroundColor: colors.bg1,
     borderRadius: radius.lg,

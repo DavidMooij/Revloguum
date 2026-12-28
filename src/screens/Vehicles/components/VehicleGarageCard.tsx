@@ -10,12 +10,13 @@ import { formatOdometer, formatVehicleName } from '../../../utils/format';
 import { vehicleTypeIcon } from '../../../utils/vehicleType';
 import EncryptedImage from '@/screens/components/EncryptedImage';
 import VehicleNavGrid, { VehicleNavScreen } from './VehicleNavGrid';
+import { useThemedStyles } from '@/theme/readability';
 
 interface Props {
   vehicle: Vehicle;
   width: number;
   serviceCount: number;
-  totalFuelLiters: number;
+  totalTimelineEntries: number;
   totalOtherCost: number;
   onEdit: () => void;
   onManage: () => void;
@@ -26,12 +27,13 @@ export default function VehicleGarageCard({
   vehicle,
   width,
   serviceCount,
-  totalFuelLiters,
+  totalTimelineEntries,
   totalOtherCost,
   onEdit,
   onManage,
   onNavigate
 }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
 
   return (
@@ -65,7 +67,7 @@ export default function VehicleGarageCard({
 
         <VehicleNavGrid
           totalServices={serviceCount}
-          totalFuelLiters={totalFuelLiters}
+          totalTimelineEntries={totalTimelineEntries}
           totalOtherCost={totalOtherCost}
           onNavigate={onNavigate}
         />
@@ -74,7 +76,7 @@ export default function VehicleGarageCard({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   page: {
     height: '100%',
     paddingHorizontal: spacing.md,

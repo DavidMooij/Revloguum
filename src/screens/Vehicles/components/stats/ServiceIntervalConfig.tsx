@@ -7,6 +7,7 @@ import { ServiceInterval } from '@/domain/entities/Vehicle';
 import { colors, radius, spacing } from '@/theme';
 import { typography, typeScale } from '@/theme/typography';
 import { useServiceTypeLabel } from '@/hooks/useServiceTypeLabel';
+import { useThemedStyles } from '@/theme/readability';
 
 interface Props {
   serviceTypes: ServiceType[];
@@ -15,6 +16,7 @@ interface Props {
 }
 
 export default function ServiceIntervalConfig({ serviceTypes, intervals, onChange }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const getLabel = useServiceTypeLabel();
 
@@ -126,7 +128,7 @@ export default function ServiceIntervalConfig({ serviceTypes, intervals, onChang
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: { gap: spacing.sm },
   addBox: {
     borderWidth: 1,

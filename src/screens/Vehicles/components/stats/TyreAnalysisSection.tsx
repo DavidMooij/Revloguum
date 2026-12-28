@@ -8,12 +8,14 @@ import { typography, typeScale } from '../../../../theme/typography';
 import { formatOdometer } from '../../../../utils/format';
 import { formatDate } from '../../../../utils/date';
 import type { TyreDataPoint } from '../../../../hooks/useVehicleStats';
+import { useThemedStyles } from '@/theme/readability';
 
 interface Props {
   data: TyreDataPoint[];
 }
 
 export default function TyreAnalysisSection({ data }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
 
   const intervals = data.map((d) => d.kmSincePrev).filter((v): v is number => v != null && v > 0);
@@ -68,7 +70,7 @@ export default function TyreAnalysisSection({ data }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   card: {
     backgroundColor: colors.bg1,
     borderRadius: radius.md,

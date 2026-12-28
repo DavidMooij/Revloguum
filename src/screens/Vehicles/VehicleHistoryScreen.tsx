@@ -16,11 +16,13 @@ import EmptyState from '../components/EmptyState';
 import AlertModal from '../components/AlertModal';
 import { useServiceTypeLabel } from '@/hooks/useServiceTypeLabel';
 import VehicleHistoryLayout from './components/VehicleHistoryLayout';
+import { useThemedStyles } from '@/theme/readability';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'VehicleHistory'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 export default function VehicleHistoryScreen() {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const getLabel = useServiceTypeLabel();
   const navigation = useNavigation<Nav>();
@@ -164,7 +166,7 @@ export default function VehicleHistoryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   list: { padding: spacing.lg, paddingBottom: 120 }
 });

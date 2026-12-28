@@ -9,11 +9,13 @@ import { spacing, radius } from '../../theme/spacing';
 import { useServiceTypes } from '../../hooks/useServiceTypes';
 import { useServiceTypeLabel } from '../../hooks/useServiceTypeLabel';
 import type { ServiceType } from '../../domain/entities/ServiceType';
+import { ServiceTypeInUseError } from '../../domain/repositories/IServiceTypeRepo';
 import ScreenHeader from '../components/ScreenHeader';
 import PrimaryButton from '../components/PrimaryButton';
 import Divider from '../components/Divider';
 import AlertModal from '../components/AlertModal';
 import { haptic } from '@/utils/haptics';
+import { useThemedStyles } from '@/theme/readability';
 
 const ICON_OPTIONS = [
   'wrench',
@@ -35,6 +37,7 @@ const ICON_OPTIONS = [
 ];
 
 export default function ManageServiceTypesScreen() {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { serviceTypes, addServiceType, updateServiceType, deleteServiceType } = useServiceTypes();
@@ -81,9 +84,9 @@ export default function ManageServiceTypesScreen() {
       }
       haptic.success();
       setModalVisible(false);
-    } catch (e) {
+    } catch {
       haptic.error();
-      setErrorAlert((e as Error).message);
+      setErrorAlert(t('common.unexpectedError'));
     } finally {
       setSaving(false);
     }
@@ -192,7 +195,15 @@ export default function ManageServiceTypesScreen() {
             label: t('common.delete'),
             variant: 'danger',
             onPress: async () => {
-              if (deleteTarget) await deleteServiceType(deleteTarget.id);
+              if (!deleteTarget) return;
+              try {
+                await deleteServiceType(deleteTarget.id);
+                setDeleteTarget(null);
+              } catch (error) {
+                setDeleteTarget(null);
+                haptic.error();
+                setErrorAlert(error instanceof ServiceTypeInUseError ? t('serviceTypes.inUse') : t('common.unexpectedError'));
+              }
             }
           }
         ]}
@@ -211,7 +222,7 @@ export default function ManageServiceTypesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg0 },
   scroll: { padding: spacing.lg, paddingBottom: 60 },
   sectionLabel: { marginBottom: spacing.md },

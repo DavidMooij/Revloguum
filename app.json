@@ -2,7 +2,7 @@
   "expo": {
     "name": "Revloguum",
     "slug": "Revloguum",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "orientation": "portrait",
     "icon": "./assets/image.png",
     "userInterfaceStyle": "light",
@@ -17,9 +17,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.veruum.Revloguum",
-      "permissions": [
-        "android.permission.RECORD_AUDIO"
-      ]
+      "versionCode": 2
     },
     "web": {
       "favicon": "./assets/image.png"
@@ -39,9 +37,7 @@
             "compileSdkVersion": 36,
             "targetSdkVersion": 36,
             "packagingOptions": {
-              "pickFirst": [
-                "**/libcrypto.so"
-              ]
+              "pickFirst": ["**/libcrypto.so"]
             }
           },
           "ios": {
@@ -53,7 +49,8 @@
         "expo-image-picker",
         {
           "photosPermission": "Revloguum uses selected photos for vehicle images, service records, and document pages.",
-          "cameraPermission": "Revloguum uses your camera to photograph service records and document pages."
+          "cameraPermission": "Revloguum uses your camera to photograph service records, document pages, and fuel receipts.",
+          "microphonePermission": false
         }
       ],
       [

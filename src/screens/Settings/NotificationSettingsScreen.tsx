@@ -1,18 +1,25 @@
-import React, { useMemo, useState } from 'react';
-import { View, Text, StyleSheet, Switch, TextInput, ScrollView, ActivityIndicator } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { View, Text, StyleSheet, Switch, TextInput, ScrollView, ActivityIndicator, TouchableOpacity } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FontAwesome5 as Icon } from '@expo/vector-icons';
 import ScreenHeader from '@/screens/components/ScreenHeader';
 import SettingsRow from '@/screens/components/SettingsRow';
 import { SettingsToggle } from '@/screens/components/SettingsToggle';
 import PrimaryButton from '@/screens/components/PrimaryButton';
+import AlertModal from '@/screens/components/AlertModal';
+import TimePickerModal from '@/screens/components/TimePickerModal';
 import { useNotificationSettings } from '@/hooks/useNotificationSettings';
+import { useFuelSettings } from '@/hooks/useFuelSettings';
+import { clampReminderHours, type FuelSettings } from '@/domain/entities/FuelSettings';
 import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/spacing';
 import { typography } from '@/theme/typography';
-import { readableColor } from '@/theme/readability';
+import { readableColor, useThemedStyles } from '@/theme/readability';
 import { useAppStore } from '@/store/appStore';
 import { useFeedback } from '@/screens/components/feedback/Feedbackprovider';
+
+type FuelReminderDraft = Pick<FuelSettings, 'reminderEnabled' | 'reminderMode' | 'reminderHours' | 'reminderTime'>;
 
 type RepeatPreset = 'daily' | 'threeDays' | 'weekly' | 'custom';
 
@@ -60,6 +67,7 @@ function SettingCard({
   repeatEveryDays,
   onRepeatEveryDaysChange
 }: SettingCardProps) {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const readabilityMode = useAppStore((s) => s.readabilityMode);
 
@@ -161,19 +169,68 @@ function SettingCard({
 }
 
 export default function NotificationSettingsScreen() {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const readabilityMode = useAppStore((s) => s.readabilityMode);
   const { showToast } = useFeedback();
   const { settings, loading, saving, hasChanges, updateLocal, saveAll } = useNotificationSettings();
+  const { settings: fuelSettings, loading: fuelLoading, updateSettings: updateFuelSettings } = useFuelSettings();
+  const [fuelDraft, setFuelDraft] = useState<FuelReminderDraft>({
+    reminderEnabled: fuelSettings.reminderEnabled,
+    reminderMode: fuelSettings.reminderMode,
+    reminderHours: fuelSettings.reminderHours,
+    reminderTime: fuelSettings.reminderTime
+  });
+  const [hoursModalVisible, setHoursModalVisible] = useState(false);
+  const [hoursDraft, setHoursDraft] = useState(String(fuelSettings.reminderHours));
+  const [timeModalVisible, setTimeModalVisible] = useState(false);
+
+  useEffect(() => {
+    setFuelDraft({
+      reminderEnabled: fuelSettings.reminderEnabled,
+      reminderMode: fuelSettings.reminderMode,
+      reminderHours: fuelSettings.reminderHours,
+      reminderTime: fuelSettings.reminderTime
+    });
+  }, [fuelSettings.reminderEnabled, fuelSettings.reminderMode, fuelSettings.reminderHours, fuelSettings.reminderTime]);
+
+  const hasFuelChanges =
+    fuelDraft.reminderEnabled !== fuelSettings.reminderEnabled ||
+    fuelDraft.reminderMode !== fuelSettings.reminderMode ||
+    fuelDraft.reminderHours !== fuelSettings.reminderHours ||
+    fuelDraft.reminderTime !== fuelSettings.reminderTime;
+
+  const openHoursModal = () => {
+    setHoursDraft(String(fuelDraft.reminderHours));
+    setHoursModalVisible(true);
+  };
+
+  const saveHoursDraft = () => {
+    const parsed = Number.parseInt(hoursDraft, 10);
+    const reminderHours = Number.isFinite(parsed) ? clampReminderHours(parsed) : fuelDraft.reminderHours;
+    setFuelDraft((previous) => ({ ...previous, reminderHours }));
+  };
 
   const handleSave = async () => {
-    const saved = await saveAll();
-    if (saved) {
+    let savedSomething = false;
+
+    if (hasChanges) {
+      const notificationSaved = await saveAll();
+      if (notificationSaved) savedSomething = true;
+    }
+
+    if (hasFuelChanges) {
+      await updateFuelSettings(fuelDraft);
+      savedSomething = true;
+    }
+
+    if (savedSomething) {
       showToast({ titleKey: 'toast.settingsSaved', variant: 'success' });
     }
   };
 
-  if (loading) {
+  if (loading || fuelLoading) {
     return (
       <View style={[styles.screen, { paddingTop: insets.top }]}>
         <ScreenHeader title={t('notifications.title')} showBack />
@@ -227,16 +284,111 @@ export default function NotificationSettingsScreen() {
           repeatEveryDays={settings.overdueServices.repeatEveryDays}
           onRepeatEveryDaysChange={(repeatEveryDays) => updateLocal('overdue_services', { repeatEveryDays })}
         />
+
+        <View style={styles.card}>
+          <SettingsRow
+            icon="bell"
+            label={t('fuelSettings.reminder')}
+            sublabel={t('fuelSettings.reminderHint')}
+            right={
+              <Switch
+                value={fuelDraft.reminderEnabled}
+                onValueChange={(reminderEnabled) => setFuelDraft((previous) => ({ ...previous, reminderEnabled }))}
+                trackColor={{
+                  false: readableColor('bg4', readabilityMode),
+                  true: readableColor('accent', readabilityMode)
+                }}
+                thumbColor={colors.white}
+              />
+            }
+          />
+          {fuelDraft.reminderEnabled ? (
+            <View style={styles.inner}>
+              <Text style={styles.label}>{t('fuelSettings.reminderMode')}</Text>
+              <SettingsToggle
+                fullWidth
+                options={[
+                  { label: t('fuelSettings.afterCapture'), value: 'afterCapture' },
+                  { label: t('fuelSettings.daily'), value: 'daily' }
+                ]}
+                value={fuelDraft.reminderMode}
+                onChange={(reminderMode) => setFuelDraft((previous) => ({ ...previous, reminderMode }))}
+              />
+              <View style={{ marginTop: spacing.md }}>
+                <Text style={styles.label}>
+                  {fuelDraft.reminderMode === 'afterCapture' ? t('fuelSettings.hoursAfterCapture') : t('fuelSettings.dailyTime')}
+                </Text>
+                <TouchableOpacity
+                  style={styles.valueField}
+                  onPress={() => {
+                    if (fuelDraft.reminderMode === 'afterCapture') openHoursModal();
+                    else setTimeModalVisible(true);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    fuelDraft.reminderMode === 'afterCapture' ? t('fuelSettings.hoursAfterCapture') : t('fuelSettings.dailyTime')
+                  }
+                >
+                  <Text style={styles.valueText}>
+                    {fuelDraft.reminderMode === 'afterCapture'
+                      ? t('fuelSettings.hoursValue', { hours: fuelDraft.reminderHours })
+                      : fuelDraft.reminderTime}
+                  </Text>
+                  <Icon name="chevron-right" size={11} color={colors.text2} />
+                </TouchableOpacity>
+              </View>
+            </View>
+          ) : null}
+        </View>
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.md }]}>
-        <PrimaryButton label={t('common.saveChanges')} onPress={handleSave} loading={saving} disabled={!hasChanges} />
+        <PrimaryButton
+          label={t('common.saveChanges')}
+          onPress={handleSave}
+          loading={saving}
+          disabled={!hasChanges && !hasFuelChanges}
+        />
       </View>
+
+      <AlertModal
+        visible={hoursModalVisible}
+        onClose={() => setHoursModalVisible(false)}
+        icon="clock"
+        iconColor={colors.accentText}
+        title={t('fuelSettings.hoursAfterCapture')}
+        message={t('fuelSettings.hoursRangeHint')}
+        actions={[
+          { label: t('common.cancel'), variant: 'secondary', onPress: () => {} },
+          { label: t('common.save'), variant: 'primary', onPress: saveHoursDraft }
+        ]}
+      >
+        <TextInput
+          style={styles.modalInput}
+          value={hoursDraft}
+          onChangeText={(value) => setHoursDraft(value.replace(/[^0-9]/g, '').slice(0, 3))}
+          keyboardType="number-pad"
+          autoFocus
+          selectTextOnFocus
+          placeholder="3"
+          placeholderTextColor={colors.text2}
+        />
+      </AlertModal>
+
+      <TimePickerModal
+        visible={timeModalVisible}
+        value={fuelDraft.reminderTime}
+        onClose={() => setTimeModalVisible(false)}
+        onSave={(reminderTime) => {
+          setTimeModalVisible(false);
+          setFuelDraft((previous) => ({ ...previous, reminderTime }));
+        }}
+      />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.bg0
@@ -277,6 +429,32 @@ const styles = StyleSheet.create({
     color: colors.text0,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm
+  },
+  valueField: {
+    minHeight: 48,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.border1,
+    backgroundColor: colors.bg3,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.md
+  },
+  valueText: { ...typography.body, color: colors.text0, fontWeight: '600' },
+  modalInput: {
+    width: '90%',
+    minHeight: 56,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.border1,
+    backgroundColor: colors.bg3,
+    color: colors.text0,
+    fontSize: 20,
+    fontWeight: '700',
+    textAlign: 'center',
+    paddingHorizontal: spacing.md,
+    marginTop: spacing.sm
   },
   footer: {
     position: 'absolute',

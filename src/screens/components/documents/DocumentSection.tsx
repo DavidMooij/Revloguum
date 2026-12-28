@@ -16,6 +16,7 @@ import { formatDate } from '../../../utils/date';
 import AlertModal from '../AlertModal';
 import EncryptedImage from '../EncryptedImage';
 import DocumentEditorModal from './DocumentEditorModal';
+import { useThemedStyles } from '@/theme/readability';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -27,6 +28,7 @@ interface Props {
 }
 
 export default function DocumentSection({ vehicleId, ownerType, ownerId, title }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const navigation = useNavigation<Nav>();
   const [documents, setDocuments] = useState<VehicleDocument[]>([]);
@@ -67,8 +69,8 @@ export default function DocumentSection({ vehicleId, ownerType, ownerId, title }
       await Promise.all(paths.map((path) => deleteEncryptedImage(path)));
       setDeleteTarget(null);
       await load();
-    } catch (cause) {
-      setError((cause as Error).message);
+    } catch {
+      setError(t('common.unexpectedError'));
     }
   };
 
@@ -180,7 +182,7 @@ export default function DocumentSection({ vehicleId, ownerType, ownerId, title }
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   section: { gap: spacing.sm },
   header: { flexDirection: 'row', alignItems: 'center' },
   headerTitle: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

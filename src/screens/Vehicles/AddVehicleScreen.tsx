@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View, Text, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, TouchableOpacity } from 'react-native';
+import { AppState, View, Text, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, TouchableOpacity } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp, NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -23,11 +23,13 @@ import type { Vehicle, VehicleType } from '../../domain/entities/Vehicle';
 import { vehicleTypeIcon } from '../../utils/vehicleType';
 import { decryptImage, encryptImage } from '@/security/imageEncryption';
 import { useFeedback } from '../components/feedback/Feedbackprovider';
+import { useThemedStyles } from '@/theme/readability';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'AddVehicle'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 export default function AddVehicleScreen() {
+  const styles = useThemedStyles(baseStyles);
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<Nav>();
@@ -42,15 +44,19 @@ export default function AddVehicleScreen() {
   const [model, setModel] = useState('');
   const [year, setYear] = useState('');
   const [nickname, setNickname] = useState('');
-  const [odometer, setOdometer] = useState('');
-  const [defaultTankLiters, setDefaultTankLiters] = useState('');
+  const [purchaseOdometer, setPurchaseOdometer] = useState('');
+  const [purchasePrice, setPurchasePrice] = useState('');
+  const [residualValue, setResidualValue] = useState('');
+  const [tankCapacityLiters, setTankCapacityLiters] = useState('');
   const [defaultFuelPrice, setDefaultFuelPrice] = useState('');
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<{
     make?: string;
     model?: string;
-    odometer?: string;
-    tankLiters?: string;
+    purchaseOdometer?: string;
+    purchasePrice?: string;
+    residualValue?: string;
+    tankCapacity?: string;
   }>({});
   const [photoPath, setPhotoPath] = useState<string | null>(null);
   const [newPhotoUri, setNewPhotoUri] = useState<string | null>(null);
@@ -79,20 +85,31 @@ export default function AddVehicleScreen() {
       setModel(moto.model);
       setYear(moto.year ? String(moto.year) : '');
       setNickname(moto.nickname ?? '');
-      setOdometer(String(moto.currentOdometer));
-      setDefaultTankLiters(moto.defaultTankLiters ? String(moto.defaultTankLiters) : '');
+      setPurchaseOdometer(String(moto.baseOdometer));
+      setPurchasePrice(moto.purchasePrice != null ? String(moto.purchasePrice) : '');
+      setResidualValue(moto.residualValue != null ? String(moto.residualValue) : '');
+      setTankCapacityLiters(moto.tankCapacityLiters ? String(moto.tankCapacityLiters) : '');
       setDefaultFuelPrice(moto.defaultFuelPrice ? String(moto.defaultFuelPrice) : '');
       setPhotoPath(moto.photoPath ?? null);
       setVehicleType(moto.vehicleType ?? 'motorcycle');
     })();
   }, [editId]);
 
+  const [photoReloadKey, setPhotoReloadKey] = useState(0);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') setPhotoReloadKey((value) => value + 1);
+    });
+    return () => subscription.remove();
+  }, []);
+
   useEffect(() => {
     if (!photoPath) return;
     decryptImage(photoPath)
       .then(setDisplayUri)
       .catch(() => {});
-  }, [photoPath]);
+  }, [photoPath, photoReloadKey]);
 
   const pickPhoto = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({ quality: 0.8 });
@@ -106,13 +123,21 @@ export default function AddVehicleScreen() {
     const errs: typeof errors = {};
     if (!make.trim()) errs.make = t('vehicles.errorMakeRequired');
     if (!model.trim()) errs.model = t('vehicles.errorModelRequired');
-    const odo = parseInt(odometer, 10);
-    if (isNaN(odo) || odo < 0) errs.odometer = t('vehicles.errorOdometerInvalid');
-    const tank = defaultTankLiters.trim() ? parseFloat(defaultTankLiters) : NaN;
-    if (isNaN(tank) || tank <= 0) errs.tankLiters = t('vehicles.errorTankRequired');
+    const odo = parseInt(purchaseOdometer, 10);
+    if (isNaN(odo) || odo < 0) errs.purchaseOdometer = t('vehicles.errorPurchaseOdometerInvalid');
+    const purchase = purchasePrice.trim() ? Number.parseFloat(purchasePrice) : null;
+    if (purchasePrice.trim() && (!Number.isFinite(purchase) || purchase! < 0)) {
+      errs.purchasePrice = t('vehicles.errorPurchasePriceInvalid');
+    }
+    const residual = residualValue.trim() ? Number.parseFloat(residualValue) : null;
+    if (residualValue.trim() && (!Number.isFinite(residual) || residual! < 0)) errs.residualValue = t('vehicles.errorResidualValueInvalid');
+    const capacity = tankCapacityLiters.trim() ? parseFloat(tankCapacityLiters) : NaN;
+    if (tankCapacityLiters.trim() && (!Number.isFinite(capacity) || capacity <= 0)) {
+      errs.tankCapacity = t('vehicles.errorTankCapacityInvalid');
+    }
     setErrors(errs);
     return Object.keys(errs).length === 0;
-  }, [make, model, odometer, defaultTankLiters, t]);
+  }, [make, model, purchaseOdometer, purchasePrice, residualValue, tankCapacityLiters, t]);
 
   const handleSave = useCallback(async () => {
     if (!validate()) {
@@ -123,20 +148,22 @@ export default function AddVehicleScreen() {
     setSaving(true);
     try {
       const parsedYear = year.trim() ? parseInt(year, 10) : null;
-      const parsedOdo = parseInt(odometer, 10);
-      const parsedTankLiters = defaultTankLiters.trim() ? parseFloat(defaultTankLiters) : null;
+      const parsedPurchaseOdometer = parseInt(purchaseOdometer, 10);
+      const parsedPurchasePrice = purchasePrice.trim() ? Number.parseFloat(purchasePrice) : null;
+      const parsedResidualValue = residualValue.trim() ? Number.parseFloat(residualValue) : null;
+      const parsedTankCapacityLiters = tankCapacityLiters.trim() ? parseFloat(tankCapacityLiters) : null;
       const parsedFuelPrice = defaultFuelPrice.trim() ? parseFloat(defaultFuelPrice) : null;
-      const baseOdometer = originalVehicle && parsedOdo === originalVehicle.currentOdometer ? originalVehicle.baseOdometer : parsedOdo;
-
       const payload = {
         make: make.trim(),
         model: model.trim(),
         year: parsedYear,
         nickname: nickname.trim() || null,
-        currentOdometer: parsedOdo,
-        baseOdometer,
+        currentOdometer: originalVehicle?.currentOdometer ?? parsedPurchaseOdometer,
+        baseOdometer: parsedPurchaseOdometer,
+        purchasePrice: parsedPurchasePrice,
+        residualValue: parsedResidualValue,
         photoPath: newPhotoUri ? await encryptImage(newPhotoUri) : (photoPath ?? null),
-        defaultTankLiters: parsedTankLiters,
+        tankCapacityLiters: parsedTankCapacityLiters,
         defaultFuelPrice: parsedFuelPrice,
         serviceIntervals: originalVehicle?.serviceIntervals ?? [],
         vehicleType
@@ -163,9 +190,9 @@ export default function AddVehicleScreen() {
       }
 
       navigation.goBack();
-    } catch (e) {
+    } catch {
       haptic.error();
-      setErrorAlert((e as Error).message);
+      setErrorAlert(t('common.unexpectedError'));
     } finally {
       setSaving(false);
     }
@@ -175,8 +202,10 @@ export default function AddVehicleScreen() {
     model,
     year,
     nickname,
-    odometer,
-    defaultTankLiters,
+    purchaseOdometer,
+    purchasePrice,
+    residualValue,
+    tankCapacityLiters,
     defaultFuelPrice,
     vehicleType,
     isEditing,
@@ -269,6 +298,13 @@ export default function AddVehicleScreen() {
             autoCapitalize="words"
             error={errors.model}
           />
+          <TextInputField
+            label={t('vehicles.nickname')}
+            value={nickname}
+            onChangeText={setNickname}
+            placeholder={t('vehicles.placeholderNickname')}
+            autoCapitalize="words"
+          />
           <View style={styles.row}>
             <TextInputField
               label={t('vehicles.year')}
@@ -279,38 +315,51 @@ export default function AddVehicleScreen() {
               containerStyle={{ flex: 1 }}
             />
             <TextInputField
-              label={t('vehicles.odometer')}
-              value={odometer}
-              onChangeText={setOdometer}
+              label={t('vehicles.purchaseOdometer')}
+              value={purchaseOdometer}
+              onChangeText={setPurchaseOdometer}
               keyboardType="numeric"
-              placeholder={t('vehicles.placeholderOdometer')}
-              error={errors.odometer}
+              placeholder={t('vehicles.placeholderPurchaseOdometer')}
+              error={errors.purchaseOdometer}
               containerStyle={{ flex: 1 }}
             />
           </View>
-          <TextInputField
-            label={t('vehicles.nickname')}
-            value={nickname}
-            onChangeText={setNickname}
-            placeholder={t('vehicles.placeholderNickname')}
-            autoCapitalize="words"
-          />
-
+          <View style={styles.row}>
+            <TextInputField
+              label={t('vehicles.purchasePrice')}
+              value={purchasePrice}
+              onChangeText={setPurchasePrice}
+              keyboardType="decimal-pad"
+              placeholder={t('vehicles.placeholderPurchasePrice')}
+              suffix="CHF"
+              error={errors.purchasePrice}
+              containerStyle={{ flex: 1 }}
+            />
+            <TextInputField
+              label={t('vehicles.residualValue')}
+              value={residualValue}
+              onChangeText={setResidualValue}
+              keyboardType="decimal-pad"
+              placeholder={t('vehicles.placeholderResidualValue')}
+              suffix="CHF"
+              error={errors.residualValue}
+              containerStyle={{ flex: 1 }}
+            />
+          </View>
           <View style={styles.sectionHeader}>
             <Icon name="gas-pump" size={13} color={colors.accent} />
             <Text style={styles.sectionTitle}>{t('vehicles.tankSettings')}</Text>
           </View>
-          <Text style={styles.sectionHint}>{t('vehicles.tankSettingsHint')}</Text>
           <View style={styles.row}>
             <TextInputField
-              label={t('vehicles.defaultTankSize') + ' *'}
-              value={defaultTankLiters}
-              onChangeText={setDefaultTankLiters}
+              label={t('vehicles.tankCapacity')}
+              value={tankCapacityLiters}
+              onChangeText={setTankCapacityLiters}
               keyboardType="decimal-pad"
-              placeholder={t('vehicles.placeholderTankSize')}
+              placeholder={t('vehicles.placeholderTankCapacity')}
               suffix="L"
               containerStyle={{ flex: 1 }}
-              error={errors.tankLiters}
+              error={errors.tankCapacity}
             />
             <TextInputField
               label={t('vehicles.defaultPrice')}
@@ -371,7 +420,7 @@ export default function AddVehicleScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg0 },
   scroll: { padding: spacing.lg, gap: spacing.xl, paddingBottom: 40 },
   row: { flexDirection: 'row', gap: spacing.md },
@@ -424,11 +473,6 @@ const styles = StyleSheet.create({
     ...typography.bodySmall,
     fontWeight: '600',
     color: colors.text0
-  },
-  sectionHint: {
-    fontSize: typeScale.captionLarge,
-    color: colors.text2,
-    marginBottom: -spacing.sm
   },
   typeSelector: {
     flexDirection: 'row',
