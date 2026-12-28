@@ -173,7 +173,7 @@ Revloguum targets people who manage one or more vehicles and want to document se
 
 **Completion flow:**
 
-1. The Dashboard shows a count only for open receipts belonging to the selected vehicle and notes an approaching expiry. One receipt opens directly; several open the oldest-first overview. The same overview is linked from vehicle management.
+1. The Dashboard shows a count only for open receipts belonging to the selected vehicle and notes an approaching expiry. One receipt opens the completion dialog directly on the Dashboard; several open the oldest-first overview without opening one automatically. The same overview is linked from vehicle management.
 2. Receipt rows show a thumbnail, capture date/time, vehicle, and expiry. Swiping offers confirmed discard.
 3. Opening a receipt shows its photos above the normal quick-fuel form. Photos can be enlarged. Capture date is prefilled, the vehicle can be changed, and the normal odometer timeline validation applies.
 4. Saving is intended to create a regular fuel entry and then remove the open receipt, its photos, and its scheduled reminder. Discarding requires confirmation and removes the same data. Merely closing leaves the receipt unchanged.

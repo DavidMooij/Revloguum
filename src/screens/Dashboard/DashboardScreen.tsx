@@ -42,8 +42,8 @@ import FuelActionButton from './components/FuelActionButton';
 import FuelReceiptCameraModal from '../Fuel/FuelReceiptCameraModal';
 import { useFuelSettings } from '@/hooks/useFuelSettings';
 import { useOpenFuelReceipts } from '@/hooks/useOpenFuelReceipts';
-import type { CreateOpenFuelReceiptInput } from '@/domain/entities/OpenFuelReceipt';
-import { fuelReceiptExpiresAt } from '@/domain/entities/OpenFuelReceipt';
+import { fuelReceiptExpiresAt, type CreateOpenFuelReceiptInput, type OpenFuelReceipt } from '@/domain/entities/OpenFuelReceipt';
+import AlertModal from '../components/AlertModal';
 import { OPEN_FUEL_RECEIPT_NOTIFICATION_TYPE } from '@/notifications/syncOpenFuelReceiptNotifications';
 import type { FuelButtonAction } from '@/domain/entities/FuelSettings';
 import { useThemedStyles } from '@/theme/readability';
@@ -143,10 +143,18 @@ export default function DashboardScreen() {
   const activeVehicle = vehicles.find((m) => m.id === activeVehicleId) ?? vehicles[0] ?? null;
   const areVehiclesReady = useAppStore((s) => s.areVehiclesReady);
   const { settings: fuelSettings, loading: fuelSettingsLoading } = useFuelSettings();
-  const { receipts, createReceipt, refresh: refreshReceipts } = useOpenFuelReceipts(activeVehicle?.id);
+  const {
+    receipts,
+    createReceipt,
+    discardReceipt,
+    completeReceipt,
+    refresh: refreshReceipts
+  } = useOpenFuelReceipts(activeVehicle?.id);
   const { getReferenceOdometer, addUpdate } = useKmUpdates(activeVehicle?.id ?? null);
   const [data, setData] = useState<DashboardData>(EMPTY_DASHBOARD_DATA);
   const [fuelModalVisible, setFuelModalVisible] = useState(false);
+  const [selectedOpenReceipt, setSelectedOpenReceipt] = useState<OpenFuelReceipt | null>(null);
+  const [discardReceiptTarget, setDiscardReceiptTarget] = useState<OpenFuelReceipt | null>(null);
   const [cameraVisible, setCameraVisible] = useState(false);
   const [kmModalVisible, setKmModalVisible] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -339,6 +347,12 @@ export default function DashboardScreen() {
     };
   }, [fuelSettingsLoading, areVehiclesReady, fuelSettings.cameraOnStart, activeVehicle?.id, openCamera]);
 
+  useEffect(() => {
+    if (selectedOpenReceipt && !receipts.some((receipt) => receipt.id === selectedOpenReceipt.id)) {
+      setSelectedOpenReceipt(null);
+    }
+  }, [receipts, selectedOpenReceipt]);
+
   const handleReceiptCreated = useCallback(
     async (input: CreateOpenFuelReceiptInput) => {
       await createReceipt(input);
@@ -520,6 +534,9 @@ export default function DashboardScreen() {
     const expiresAt = fuelReceiptExpiresAt(receipt, fuelSettings.retentionDays);
     return expiresAt !== null && expiresAt - Date.now() <= RECEIPT_EXPIRY_WARNING_DAYS * MS_PER_DAY;
   });
+  const selectedReceiptVehicle = selectedOpenReceipt
+    ? (vehicles.find((vehicle) => vehicle.id === selectedOpenReceipt.vehicleId) ?? activeVehicle)
+    : null;
 
   const overdueRows: DashboardStatusRow[] = [];
   if (overdueService) {
@@ -607,11 +624,11 @@ export default function DashboardScreen() {
             activeOpacity={0.8}
             accessibilityRole="button"
             onPress={() => {
-              const first = openFuelReceipts[0];
-              navigation.navigate('OpenFuelReceipts', {
-                vehicleId: activeVehicle.id,
-                receiptId: openFuelReceipts.length === 1 ? first.id : undefined
-              });
+              if (openFuelReceipts.length === 1) {
+                setSelectedOpenReceipt(openFuelReceipts[0]);
+              } else {
+                navigation.navigate('OpenFuelReceipts', { vehicleId: activeVehicle.id });
+              }
             }}
           >
             <View style={styles.receiptNoticeIcon}>
@@ -716,6 +733,51 @@ export default function DashboardScreen() {
         onClose={closeCamera}
         onFinish={handleReceiptCreated}
         onPermissionDenied={handleCameraPermissionDenied}
+      />
+
+      {selectedOpenReceipt && selectedReceiptVehicle ? (
+        <QuickFuelModal
+          visible
+          openReceipt={selectedOpenReceipt}
+          vehicle={selectedReceiptVehicle}
+          vehicles={vehicles}
+          lastEntry={null}
+          onClose={() => setSelectedOpenReceipt(null)}
+          onDiscard={() => setDiscardReceiptTarget(selectedOpenReceipt)}
+          onSave={async (data, selectedVehicleId) => {
+            await completeReceipt(selectedOpenReceipt, {
+              vehicleId: selectedVehicleId ?? selectedOpenReceipt.vehicleId,
+              ...data
+            });
+            await refresh();
+            const currentId = useAppStore.getState().activeVehicleId ?? useAppStore.getState().vehicles[0]?.id ?? null;
+            await loadData(currentId);
+            showToast({ titleKey: 'toast.fuelAdded', variant: 'success' });
+          }}
+        />
+      ) : null}
+
+      <AlertModal
+        visible={discardReceiptTarget !== null}
+        onClose={() => setDiscardReceiptTarget(null)}
+        icon="trash-alt"
+        iconColor={colors.dangerText}
+        title={t('fuelReceipts.deleteTitle')}
+        message={t('fuelReceipts.deleteMessage')}
+        actions={[
+          { label: t('common.cancel'), variant: 'secondary', onPress: () => {} },
+          {
+            label: t('fuelReceipts.discard'),
+            variant: 'danger',
+            onPress: async () => {
+              if (!discardReceiptTarget) return;
+              await discardReceipt(discardReceiptTarget);
+              if (selectedOpenReceipt?.id === discardReceiptTarget.id) setSelectedOpenReceipt(null);
+              setDiscardReceiptTarget(null);
+              showToast({ titleKey: 'toast.receiptDiscarded', variant: 'success' });
+            }
+          }
+        ]}
       />
 
       <KmUpdateModal
