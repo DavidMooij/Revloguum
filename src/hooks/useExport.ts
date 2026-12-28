@@ -527,11 +527,11 @@ async function restoreAllData(
   const importedDocumentIds = (payload.documents ?? []).filter((document) => !legacyCostDocumentIds.has(document.id)).length;
 
   const restoreTransaction = () =>
-    db.withExclusiveTransactionAsync(async (txn) => {
+    db.withTransactionAsync(async () => {
       for (const v of payload.vehicles ?? []) {
         const vehiclePhotoKey = `vehicle_photo_${v.id}`;
         const restoredPhotoPath = restored[vehiclePhotoKey] ?? null;
-        await txn.runAsync(
+        await db.runAsync(
           `INSERT INTO vehicles
           (id,make,model,year,nickname,current_odometer,base_odometer,purchase_price,residual_value,photo_path,
           tank_capacity_liters,default_fuel_price,service_intervals,
@@ -576,7 +576,7 @@ async function restoreAllData(
 
       for (const t of payload.serviceTypes ?? []) {
         if (t.is_system || t.isSystem) continue;
-        await txn.runAsync(
+        await db.runAsync(
           `INSERT INTO service_types (id,name,translation_key,icon,is_system,sort_order,created_at)
          VALUES (?,?,?,?,0,?,?)
          ON CONFLICT(id) DO UPDATE SET
@@ -597,7 +597,7 @@ async function restoreAllData(
 
       for (const t of payload.paymentTypes ?? []) {
         if (t.id === 'purchase' || t.is_system || t.isSystem) continue;
-        await txn.runAsync(
+        await db.runAsync(
           `INSERT INTO payment_types (id,name,translation_key,icon,is_system,sort_order,created_at)
          VALUES (?,?,?,?,0,?,?)
          ON CONFLICT(id) DO UPDATE SET
@@ -622,7 +622,7 @@ async function restoreAllData(
           oldPaths = JSON.parse(e.image_paths ?? '[]');
         } catch {}
         const newPaths = oldPaths.map((_: string, i: number) => restored[`${e.id}_${i}`]).filter(Boolean);
-        await txn.runAsync(
+        await db.runAsync(
           `INSERT OR REPLACE INTO service_entries
            (id,vehicle_id,service_type_id,date_ts,odometer_km,cost,
             notes,image_paths,group_id,created_at,updated_at)
@@ -644,7 +644,7 @@ async function restoreAllData(
       }
 
       for (const f of payload.fuelEntries ?? []) {
-        await txn.runAsync(
+        await db.runAsync(
           `INSERT OR REPLACE INTO fuel_entries
            (id,vehicle_id,date_ts,odometer_km,liters,cost,notes,created_at)
          VALUES (?,?,?,?,?,?,?,?);`,
@@ -662,7 +662,7 @@ async function restoreAllData(
       }
 
       for (const u of payload.kmUpdates ?? []) {
-        await txn.runAsync(
+        await db.runAsync(
           `INSERT OR REPLACE INTO km_updates
            (id,vehicle_id,date_ts,odometer_km,notes,created_at,updated_at)
          VALUES (?,?,?,?,?,?,?);`,
@@ -695,7 +695,7 @@ async function restoreAllData(
         const imagePaths = oldImagePaths.map((_: string, index: number) => restored[`cost_${c.id}_${index}`]).filter(Boolean);
         imagePaths.push(...(legacyCostPagesByCost.get(c.id) ?? []).map((pageId) => restored[`document_page_${pageId}`]).filter(Boolean));
 
-        await txn.runAsync(
+        await db.runAsync(
           `INSERT OR REPLACE INTO vehicle_costs
            (id,vehicle_id,kind,category,amount,date_ts,interval_type,interval_days,payment_interval_id,interval_due_ts,notes,image_paths,created_at)
          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?);`,
@@ -720,7 +720,7 @@ async function restoreAllData(
       for (const document of payload.documents ?? []) {
         const documentNotes = normalizeNote(document.notes, cleanLocation(document.title, String(document.id)), issues);
         if (legacyCostDocumentIds.has(document.id)) continue;
-        await txn.runAsync(
+        await db.runAsync(
           `INSERT OR REPLACE INTO documents
           (id,vehicle_id,owner_type,owner_id,title,category,date_ts,notes,created_at,updated_at)
          VALUES (?,?,?,?,?,?,?,?,?,?);`,
@@ -743,7 +743,7 @@ async function restoreAllData(
         if (legacyCostDocumentIds.has(page.document_id ?? page.documentId)) continue;
         const pagePath = restored[`document_page_${page.id}`];
         if (!pagePath) continue;
-        await txn.runAsync(
+        await db.runAsync(
           `INSERT OR REPLACE INTO document_pages
           (id,document_id,path,sort_order)
          VALUES (?,?,?,?);`,
@@ -752,10 +752,10 @@ async function restoreAllData(
       }
 
       for (const v of payload.vehicles ?? []) {
-        await recalculateVehicleOdometer(txn, v.id);
+        await recalculateVehicleOdometer(db, v.id);
       }
 
-      await migrateLegacyPurchaseCostsInTransaction(txn);
+      await migrateLegacyPurchaseCostsInTransaction(db);
     });
 
   try {
